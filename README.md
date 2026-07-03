@@ -30,15 +30,19 @@ git clone https://github.com/THI-Robotics-Lab/thi_lunar_challenge.git thi_lunar_
 cd thi_lunar_challenge
 ```
 
-2. Start competition participant (with world selection)
+2. Open Terminal 1 and start the competition participant
 ```bash
 ./scripts/run_competition_luna_participant.sh
 ```
 
-3. Start remote control
+3. Open Terminal 2 in the same repository and start remote control
 ```bash
 ./scripts/run_gazebo_rover_remote_control.sh
 ```
+
+The default world is `world 02`. Use `--world 01` to start the other public test world.
+
+Do not run multiple simulation instances at the same time, because RViz, TF, and clock data may conflict.
 
 ## Write your own algorithm
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-world="01"
+world="02"
 gui="true"
 rviz="true"
 
@@ -23,7 +23,7 @@ while [[ $# -gt 0 ]]; do
       cat <<'EOF'
 Usage: scripts/run_competition_luna_participant.sh [--world 01] [--gui true|false] [--rviz true|false]
 
-Defaults: --world 01 --gui true --rviz true
+Defaults: --world 02 --gui true --rviz true
 Launches Gazebo with the specified competition world using existing release assets.
 EOF
       exit 0
@@ -75,6 +75,11 @@ if [[ ! -f "${scene_world}" ]]; then
   echo "World file not found: ${scene_world}" >&2
   exit 1
 fi
+
+cat <<'EOF'
+Open a second WSL terminal in this repository and run:
+./scripts/run_gazebo_rover_remote_control.sh
+EOF
 
 container_name="${THIROVER_GZ_CONTAINER:-thirover_gz_jazzy_gui}"
 
