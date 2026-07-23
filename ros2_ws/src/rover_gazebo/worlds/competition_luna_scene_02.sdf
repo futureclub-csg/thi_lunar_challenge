@@ -81,7 +81,7 @@
           <geometry><box><size>0.336330 0.380538 0.377154</size></box></geometry>
         </collision>
         <visual name="visual">
-          <geometry><mesh><uri>file://model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
+          <geometry><mesh><uri>model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
           <cast_shadows>true</cast_shadows>
         </visual>
       </link>
@@ -97,7 +97,7 @@
           <geometry><box><size>0.336330 0.380538 0.377154</size></box></geometry>
         </collision>
         <visual name="visual">
-          <geometry><mesh><uri>file://model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
+          <geometry><mesh><uri>model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
           <cast_shadows>true</cast_shadows>
         </visual>
       </link>
@@ -113,7 +113,7 @@
           <geometry><box><size>0.336330 0.380538 0.377154</size></box></geometry>
         </collision>
         <visual name="visual">
-          <geometry><mesh><uri>file://model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
+          <geometry><mesh><uri>model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
           <cast_shadows>true</cast_shadows>
         </visual>
       </link>
@@ -129,7 +129,7 @@
           <geometry><box><size>0.336330 0.380538 0.377154</size></box></geometry>
         </collision>
         <visual name="visual">
-          <geometry><mesh><uri>file://model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
+          <geometry><mesh><uri>model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
           <cast_shadows>true</cast_shadows>
         </visual>
       </link>
@@ -145,7 +145,7 @@
           <geometry><box><size>0.336330 0.380538 0.377154</size></box></geometry>
         </collision>
         <visual name="visual">
-          <geometry><mesh><uri>file://model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
+          <geometry><mesh><uri>model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
           <cast_shadows>true</cast_shadows>
         </visual>
       </link>
@@ -161,7 +161,7 @@
           <geometry><box><size>0.336330 0.380538 0.377154</size></box></geometry>
         </collision>
         <visual name="visual">
-          <geometry><mesh><uri>file://model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
+          <geometry><mesh><uri>model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
           <cast_shadows>true</cast_shadows>
         </visual>
       </link>
@@ -177,7 +177,7 @@
           <geometry><box><size>0.336330 0.380538 0.377154</size></box></geometry>
         </collision>
         <visual name="visual">
-          <geometry><mesh><uri>file://model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
+          <geometry><mesh><uri>model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
           <cast_shadows>true</cast_shadows>
         </visual>
       </link>
@@ -193,7 +193,7 @@
           <geometry><box><size>0.336330 0.380538 0.377154</size></box></geometry>
         </collision>
         <visual name="visual">
-          <geometry><mesh><uri>file://model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
+          <geometry><mesh><uri>model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
           <cast_shadows>true</cast_shadows>
         </visual>
       </link>
@@ -209,7 +209,7 @@
           <geometry><box><size>0.336330 0.380538 0.377154</size></box></geometry>
         </collision>
         <visual name="visual">
-          <geometry><mesh><uri>file://model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
+          <geometry><mesh><uri>model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
           <cast_shadows>true</cast_shadows>
         </visual>
       </link>
@@ -225,7 +225,7 @@
           <geometry><box><size>0.336330 0.380538 0.377154</size></box></geometry>
         </collision>
         <visual name="visual">
-          <geometry><mesh><uri>file://model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
+          <geometry><mesh><uri>model://luna_rock_apollo_sample20/meshes/apollo_sample20.glb</uri><scale>18.0000 18.0000 18.0000</scale></mesh></geometry>
           <cast_shadows>true</cast_shadows>
         </visual>
       </link>
@@ -241,7 +241,7 @@
           <geometry><box><size>0.528815 0.799263 0.629843</size></box></geometry>
         </collision>
         <visual name="visual">
-          <geometry><mesh><uri>file://model://luna_rock_boulder1/meshes/lunalab_boulder1.glb</uri><scale>1.0000 1.0000 1.0000</scale></mesh></geometry>
+          <geometry><mesh><uri>model://luna_rock_boulder1/meshes/lunalab_boulder1.glb</uri><scale>1.0000 1.0000 1.0000</scale></mesh></geometry>
           <cast_shadows>true</cast_shadows>
         </visual>
       </link>
@@ -257,7 +257,7 @@
           <geometry><box><size>0.528815 0.799263 0.629843</size></box></geometry>
         </collision>
         <visual name="visual">
-          <geometry><mesh><uri>file://model://luna_rock_boulder1/meshes/lunalab_boulder1.glb</uri><scale>1.0000 1.0000 1.0000</scale></mesh></geometry>
+          <geometry><mesh><uri>model://luna_rock_boulder1/meshes/lunalab_boulder1.glb</uri><scale>1.0000 1.0000 1.0000</scale></mesh></geometry>
           <cast_shadows>true</cast_shadows>
         </visual>
       </link>
@@ -273,7 +273,7 @@
           <geometry><box><size>0.528815 0.799263 0.629843</size></box></geometry>
         </collision>
         <visual name="visual">
-          <geometry><mesh><uri>file://model://luna_rock_boulder1/meshes/lunalab_boulder1.glb</uri><scale>1.0000 1.0000 1.0000</scale></mesh></geometry>
+          <geometry><mesh><uri>model://luna_rock_boulder1/meshes/lunalab_boulder1.glb</uri><scale>1.0000 1.0000 1.0000</scale></mesh></geometry>
           <cast_shadows>true</cast_shadows>
         </visual>
       </link>
@@ -289,7 +289,7 @@
           <geometry><box><size>0.528815 0.799263 0.629843</size></box></geometry>
         </collision>
         <visual name="visual">
-          <geometry><mesh><uri>file://model://luna_rock_boulder1/meshes/lunalab_boulder1.glb</uri><scale>1.0000 1.0000 1.0000</scale></mesh></geometry>
+          <geometry><mesh><uri>model://luna_rock_boulder1/meshes/lunalab_boulder1.glb</uri><scale>1.0000 1.0000 1.0000</scale></mesh></geometry>
           <cast_shadows>true</cast_shadows>
         </visual>
       </link>
@@ -305,7 +305,7 @@
           <geometry><box><size>0.528815 0.799263 0.629843</size></box></geometry>
         </collision>
         <visual name="visual">
-          <geometry><mesh><uri>file://model://luna_rock_boulder1/meshes/lunalab_boulder1.glb</uri><scale>1.0000 1.0000 1.0000</scale></mesh></geometry>
+          <geometry><mesh><uri>model://luna_rock_boulder1/meshes/lunalab_boulder1.glb</uri><scale>1.0000 1.0000 1.0000</scale></mesh></geometry>
           <cast_shadows>true</cast_shadows>
         </visual>
       </link>
@@ -385,7 +385,7 @@
           <cast_shadows>false</cast_shadows>
           <geometry>
             <mesh>
-              <uri>file://model://luna_sky_starfield/meshes/sky_dome_plain_starfield_no_haze_1.glb</uri>
+              <uri>model://luna_sky_starfield/meshes/sky_dome_plain_starfield_no_haze_1.glb</uri>
               <scale>1 1 1</scale>
             </mesh>
           </geometry>
