@@ -85,18 +85,32 @@ container_name="${THIROVER_GZ_CONTAINER:-thirover_gz_jazzy_gui}"
 
 world_path="/workspace/thirover/ros2_ws/src/rover_gazebo/worlds/competition_luna_scene_${world_padded}.sdf"
 
+
 launch_command='
   set -Eeo pipefail
+
   cd /workspace/thirover/ros2_ws
+
   source /opt/ros/jazzy/setup.bash
+
   if [ -f install/setup.bash ]; then
     source install/setup.bash
   fi
-  set -u
-  exec ros2 launch rover_gazebo gazebo_rover.launch.py gui:='"${gui}"' world:='"${world_path}"' camera_bridge:=true rviz:='"${rviz}"'
-'
 
+  export GZ_SIM_RESOURCE_PATH="/workspace/thirover/ros2_ws/src/rover_gazebo/models:${GZ_SIM_RESOURCE_PATH:-}"
+
+  echo "GZ_SIM_RESOURCE_PATH=${GZ_SIM_RESOURCE_PATH}"
+
+  set -u
+
+  exec ros2 launch rover_gazebo gazebo_rover.launch.py \
+    gui:='"${gui}"' \
+    world:='"${world_path}"' \
+    camera_bridge:=true \
+    rviz:='"${rviz}"'
+'
 scripts/start_gazebo_container.sh
+
 if docker exec "${container_name}" pgrep -f 'gz sim' >/dev/null; then
   echo "Gazebo is already running in ${container_name}; stop it before starting another world." >&2
   exit 1

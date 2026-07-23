@@ -119,3 +119,11 @@ docker run -d \
   bash -lc 'trap : TERM INT; sleep infinity & wait' >/dev/null
 
 echo "Gazebo/RViz GUI container is running: ${container_name}"
+
+docker exec "${container_name}" bash -lc '
+  cd /workspace/thirover/ros2_ws
+  source /opt/ros/jazzy/setup.bash
+  colcon build --symlink-install
+'
+
+echo "ROS2 Workspace is built in the container: ${container_name}"
