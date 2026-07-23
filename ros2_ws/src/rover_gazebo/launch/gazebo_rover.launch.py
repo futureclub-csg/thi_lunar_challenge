@@ -82,7 +82,7 @@ def generate_launch_description():
     )
 
     scan_rays = Node(
-        package='rover_autonomy',
+        package='rover_gazebo',
         executable='scan_rays',
         name='scan_rays',
         output='screen',
