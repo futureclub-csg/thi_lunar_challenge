@@ -1,4 +1,5 @@
 <?xml version="1.0" ?>
+<!-- GENERATED FILE - do not edit by hand. Terrain parameters: rim crest floor 0.35 m, rim sigma floor 0.19 m, ground lift 0.04 m. -->
 <sdf version="1.9">
   <world name="competition_luna_scene_02">
     <gravity>0 0 -1.62</gravity>
@@ -38,6 +39,7 @@
       <direction>-0.5 0.18 -0.85</direction>
     </light>
 
+    <!-- Terrain: one mesh as visual AND collision, so LiDAR returns match physical contact. -->
     <model name="lunar_ground">
       <static>true</static>
       <pose>0 0 0 0 0 0</pose>
@@ -45,10 +47,10 @@
         <collision name="collision">
           <pose>0 0 -0.036991 0 0 0</pose>
           <geometry>
-              <mesh>
-                <uri>model://luna_terrain_scene_02/meshes/lunar_scene_02_terrain.obj</uri>
-                <scale>1 1 1</scale>
-              </mesh>
+            <mesh>
+              <uri>model://luna_terrain_scene_02/meshes/lunar_scene_02_terrain.obj</uri>
+              <scale>1 1 1</scale>
+            </mesh>
           </geometry>
         </collision>
         <visual name="visual">
@@ -70,7 +72,6 @@
       </link>
     </model>
 
-    <!-- BEGIN GENERATED ROCK MODELS: run scripts/generate_luna_scene_02_assets.py -->
     <!-- rock:s01 -->
     <model name="apollo_sample20_scene_02_s01_01">
       <static>true</static>
@@ -90,7 +91,7 @@
     <!-- rock:s02 -->
     <model name="apollo_sample20_scene_02_s02_02">
       <static>true</static>
-      <pose>-6.000 5.200 0.1044 0 0 0.0000</pose>
+      <pose>-6.000 5.200 0.1152 0 0 0.0000</pose>
       <link name="link">
         <collision name="collision">
           <pose>0 0 0.188577 0 0 0</pose>
@@ -374,8 +375,7 @@
         </visual>
       </link>
     </model>
-    <!-- END GENERATED ROCK MODELS -->
-    
+
     <!-- Sky dome with starfield texture -->
     <model name="sky_dome_starfield">
       <static>true</static>
