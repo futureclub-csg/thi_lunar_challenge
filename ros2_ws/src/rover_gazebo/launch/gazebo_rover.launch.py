@@ -1,5 +1,6 @@
 from launch import LaunchDescription
 from launch.actions import (
+    AppendEnvironmentVariable,
     DeclareLaunchArgument,
     ExecuteProcess,
     IncludeLaunchDescription,
@@ -169,12 +170,20 @@ def generate_launch_description():
         }],
     )
 
+    # Terrain, rock and sky meshes referenced as model://<name>/... by the worlds. Appended, so a
+    # GZ_SIM_RESOURCE_PATH set by the caller (e.g. terrain variants under test) takes precedence.
+    models_path = AppendEnvironmentVariable(
+        'GZ_SIM_RESOURCE_PATH',
+        PathJoinSubstitution([FindPackageShare('rover_gazebo'), 'models']),
+    )
+
     return LaunchDescription([
+        models_path,
         DeclareLaunchArgument('gui', default_value='true'),
         DeclareLaunchArgument(
             'world',
             default_value=PathJoinSubstitution([
-                FindPackageShare('rover_gazebo'), 'worlds', 'moon_rover_basic.sdf'
+                FindPackageShare('rover_gazebo'), 'worlds', 'competition_luna_scene_02.sdf'
             ]),
         ),
         DeclareLaunchArgument('camera_bridge', default_value='false'),

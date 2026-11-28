@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import select
 import sys
 import termios
@@ -125,16 +126,20 @@ class RoverRemoteControl(Node):
 
 
 def read_key(timeout_s: float = 0.05) -> str | None:
-    if select.select([sys.stdin], [], [], timeout_s)[0]:
-        ch = sys.stdin.read(1)
-        if ch == "\x1b":
-            # Arrow keys arrive as ESC [ A/B/C/D
-            if select.select([sys.stdin], [], [], 0.01)[0]:
-                ch += sys.stdin.read(1)
-            if select.select([sys.stdin], [], [], 0.01)[0]:
-                ch += sys.stdin.read(1)
-        return ch
-    return None
+    """Read one key press from the terminal.
+
+    Reads raw bytes from the file descriptor: an arrow key arrives as the three bytes ESC [ A/B/C/D in one
+    chunk, and mixing select() on the descriptor with Python's buffered sys.stdin.read() would leave the
+    last two bytes in the buffer, invisible to select(), so arrow keys were never recognised.
+    """
+    fd = sys.stdin.fileno()
+    if not select.select([fd], [], [], timeout_s)[0]:
+        return None
+    data = os.read(fd, 16).decode(errors='ignore')
+    if data == '\x1b':                       # sequence split across reads: wait briefly for the rest
+        while len(data) < 3 and select.select([fd], [], [], 0.05)[0]:
+            data += os.read(fd, 1).decode(errors='ignore')
+    return data[:3] if data.startswith('\x1b[') else data[:1]
 
 
 def main():

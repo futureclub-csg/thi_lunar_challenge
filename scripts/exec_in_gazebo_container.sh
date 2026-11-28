@@ -41,6 +41,14 @@ if [[ -t 0 && -t 1 ]]; then
   docker_tty=(-it)
 fi
 
+# Isolation for parallel simulations: forward ROS/Gazebo discovery settings when set on the host.
+passthrough_env=()
+for var in ROS_DOMAIN_ID GZ_PARTITION ROS_AUTOMATIC_DISCOVERY_RANGE ROS_LOCALHOST_ONLY; do
+  if [[ -n "${!var:-}" ]]; then
+    passthrough_env+=(-e "${var}=${!var}")
+  fi
+done
+
 gl_env=()
 if [[ "${software_gl}" == "1" || "${software_gl}" == "true" || "${software_gl}" == "yes" ]]; then
   gl_env=(
@@ -55,7 +63,7 @@ if [[ "${mode}" == "root" ]]; then
   runtime_dir="${home_dir}/runtime"
   docker exec "${container_name}" bash -lc "mkdir -p '${home_dir}' '${runtime_dir}' && chmod 700 '${runtime_dir}'"
   exec docker exec "${docker_tty[@]}" \
-    "${gl_env[@]}" \
+    "${gl_env[@]}" "${passthrough_env[@]}" \
     -e HOME="${home_dir}" \
     -e XDG_RUNTIME_DIR="${runtime_dir}" \
     "${container_name}" \
@@ -70,7 +78,7 @@ runtime_dir="${home_dir}/runtime"
 
 docker exec "${container_name}" bash -lc "mkdir -p '${home_dir}' '${runtime_dir}' && chown '${host_uid}:${host_gid}' '${home_dir}' '${runtime_dir}' && chmod 700 '${runtime_dir}'"
 exec docker exec "${docker_tty[@]}" \
-  "${gl_env[@]}" \
+  "${gl_env[@]}" "${passthrough_env[@]}" \
   -u "${host_uid}:${host_gid}" \
   -e HOME="${home_dir}" \
   -e XDG_RUNTIME_DIR="${runtime_dir}" \

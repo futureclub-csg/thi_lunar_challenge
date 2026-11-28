@@ -38,8 +38,8 @@ class AutonomyController(Node):
 
         self.declare_parameter('odom_topic', '/odom')
         self.declare_parameter('scan_topic', '/scan')
-        self.declare_parameter('image_topic', '/front_camera')
-        self.declare_parameter('camera_info_topic', '/camera_info')
+        self.declare_parameter('image_topic', '/front_camera/image_raw')
+        self.declare_parameter('camera_info_topic', '/front_camera/camera_info')
         self.declare_parameter('cmd_vel_topic', '/cmd_vel')
         self.declare_parameter('control_period_s', 0.1)
         self.declare_parameter('odom_timeout_s', 0.5)
