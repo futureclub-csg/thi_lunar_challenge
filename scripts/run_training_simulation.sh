@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Start the lunar rover simulation (Gazebo + ROS 2 bridges + rover) in the project container.
 #
-#   ./scripts/run_competition_luna_participant.sh [--world 02] [--gui true|false] [--rviz true|false]
+#   ./scripts/run_training_simulation.sh [--world 02] [--gui true|false] [--rviz true|false]
 #
-# Uses only tracked assets: nothing is generated or modified at startup.
+# Training mode: known environment. Default: Gazebo runs headless (no Gazebo window) and RViz shows the rover, LiDAR and front
+# camera: this needs the least CPU and memory (docs/performance.md). --gui true adds the Gazebo window (3D view of the whole
+# scene), --rviz false --gui false is a fully headless run. Uses only tracked assets: nothing is generated or modified at startup.
 set -Eeuo pipefail
 
 world="02"
-gui="true"
+gui="false"
 rviz="true"
 
 while [[ $# -gt 0 ]]; do
@@ -17,10 +19,11 @@ while [[ $# -gt 0 ]]; do
     --rviz)  rviz="${2:?missing value for --rviz}"; shift 2 ;;
     -h|--help)
       cat <<'EOF'
-Usage: scripts/run_competition_luna_participant.sh [--world 02] [--gui true|false] [--rviz true|false]
+Usage: scripts/run_training_simulation.sh [--world 02] [--gui true|false] [--rviz true|false]
 
-Defaults: --world 02 --gui true --rviz true
-Use --gui false --rviz false for a headless run.
+Defaults: --world 02 --gui false --rviz true   (headless Gazebo + RViz: the lightest training configuration)
+--gui true     also open the Gazebo window (more CPU and memory)
+--rviz false   no RViz; with --gui false the simulation is fully headless
 EOF
       exit 0 ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
@@ -35,11 +38,11 @@ world_padded="$(printf '%02d' "$((10#$world))")"
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${repo_root}"
 
-world_rel="ros2_ws/src/rover_gazebo/worlds/competition_luna_scene_${world_padded}.sdf"
+world_rel="ros2_ws/src/rover_gazebo/worlds/luna_training_scene_${world_padded}.sdf"
 if [[ ! -f "${world_rel}" ]]; then
   echo "World file not found: ${world_rel}" >&2
   echo "Available worlds:" >&2
-  (cd ros2_ws/src/rover_gazebo/worlds && ls competition_luna_scene_*.sdf) >&2
+  (cd ros2_ws/src/rover_gazebo/worlds && ls luna_training_scene_*.sdf) >&2
   exit 1
 fi
 
@@ -53,8 +56,8 @@ fi
 
 cat <<'EOF'
 Simulation starting. In a second terminal, in this repository, run:
-  ./scripts/run_gazebo_rover_remote_control.sh      (keyboard control)
-  ./scripts/run_autonomy_controller.sh              (autonomous example controller)
+  ./scripts/run_manual_control.sh      (keyboard control, training)
+  ./scripts/run_autonomy.sh            (your autonomy implementation; --example NAME for examples)
 EOF
 
 launch_command="
