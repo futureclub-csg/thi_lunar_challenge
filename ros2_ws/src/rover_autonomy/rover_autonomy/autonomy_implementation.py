@@ -1,0 +1,58 @@
+"""YOUR AUTONOMY IMPLEMENTATION - this is the file you edit.
+
+The runtime (``autonomy_runtime.py``) calls ``AutonomyImplementation.step`` 20 times per second with the newest sensor data and
+sends the ``MotionCommand`` you return to the rover. It handles ROS 2, message conversion, command limits and safety stops
+for you. As delivered, the rover stays stationary.
+
+Start:  ./scripts/run_autonomy.sh            (the file is used directly, no rebuild needed after saving)
+Stop:   Ctrl+C in that terminal (the rover brakes smoothly and stops)
+
+What you get in ``step(sensors)``              (full reference: docs/autonomy_interface.md)
+    sensors.lidar     LidarScan   raw ranges_m + angles_rad; .valid marks usable rays; .nearest(a_min, a_max), .points_xy_m()
+    sensors.camera    CameraImage RGB uint8 array .rgb with shape (240, 320, 3)
+    sensors.odometry  Odometry2D  x, y, yaw (wheel odometry, drifts), linear and angular velocity
+    sensors.time_s    robot clock in seconds (simulation time); *_age_s tells how old each measurement is
+What you return                                 MotionCommand(linear_mps=..., angular_radps=...)
+    linear_mps    forward speed in m/s (negative = backward), limit +-0.6
+    angular_radps turn rate in rad/s, positive = counter-clockwise (left), limit +-1.2
+    The rover's drive controller limits the speeds and ramps forward-speed changes (0.5 m/s^2): a stop from full speed takes about 1.2 s and 0.4 m.
+
+The rover does NOT avoid obstacles by itself. Crater rims are raised ridges: driving into one can flip the rover.
+
+You are free to structure your code as you like: helper functions, classes, extra modules, state machines, mapping,
+planning, optimisation, learning-based methods. Only ``step`` and the class name are required by the runtime.
+"""
+
+from rover_autonomy.autonomy_interface import STOP, AutonomyBase, MotionCommand, SensorData
+
+
+class AutonomyImplementation(AutonomyBase):
+    # Sensors that must be fresh before step() runs; otherwise the rover is stopped. Add "camera" / "odometry" if you use them.
+    required_sensors = ("lidar",)
+
+    def on_start(self) -> None:
+        """Called once before the first step. Create your state here."""
+
+    def step(self, sensors: SensorData) -> MotionCommand:
+        """Called at 20 Hz. Return the motion command for the next 50 ms."""
+
+        # 1. SENSOR PROCESSING
+        #    Turn raw measurements into the quantities you need (filtered ranges, sector minima, image features, ...).
+        scan = sensors.lidar                      # LidarScan (never None here: lidar is a required sensor)
+        # TODO
+
+        # 2. OBSTACLE DETECTION
+        #    Decide where obstacles are relative to the rover (distance and bearing; craters rims are above the scan plane).
+        # TODO
+
+        # 3. DECISION MAKING
+        #    Choose what to do: keep going, turn, stop, follow a target, ... (a state machine is a good start).
+        # TODO
+
+        # 4. MOTION PLANNING / CONTROL
+        #    Convert the decision into desired speeds (for example proportional control on a bearing error).
+        # TODO
+
+        # 5. MOTION COMMAND GENERATION
+        #    Return the command. Out-of-range values are limited and speed changes are ramped by the rover's drive controller.
+        return STOP

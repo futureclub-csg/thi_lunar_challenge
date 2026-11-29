@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>rover_autonomy</name>
-  <version>0.2.0</version>
-  <description>Simple rover autonomy examples for the THI rover simulation.</description>
+  <version>0.3.0</version>
+  <description>Autonomy framework for the lunar rover: interface, ROS 2 runtime, editable implementation and examples.</description>
   <maintainer email="todo@example.com">THI Rover</maintainer>
   <license>MIT</license>
 
@@ -10,8 +10,10 @@
 
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
 
+  <test_depend>python3-pytest</test_depend>
   <export><build_type>ament_python</build_type></export>
 </package>
