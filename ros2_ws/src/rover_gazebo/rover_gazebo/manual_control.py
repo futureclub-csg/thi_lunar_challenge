@@ -6,18 +6,20 @@ import termios
 import tty
 
 import rclpy
-from geometry_msgs.msg import TwistStamped
+from geometry_msgs.msg import Twist
 from rclpy.node import Node
 from std_msgs.msg import Float64MultiArray
 
 
-class RoverRemoteControl(Node):
-    """Keyboard teleop for rover drive and leg position commands."""
+class ManualControl(Node):
+    """Keyboard control for training: publishes ``geometry_msgs/Twist`` on ``/cmd_vel`` (through the motion command gate)
+    and leg position commands. Do not run it together with an autonomy implementation: the gate stops the rover when two
+    nodes publish ``/cmd_vel``."""
 
     def __init__(self) -> None:
-        super().__init__('rover_remote_control')
+        super().__init__('manual_control')
 
-        self.declare_parameter('cmd_topic', '/diff_drive_controller/cmd_vel')
+        self.declare_parameter('cmd_topic', '/cmd_vel')
         self.declare_parameter('leg_topic', '/leg_position_controller/commands')
         self.declare_parameter('rate_hz', 10.0)
 
@@ -42,12 +44,12 @@ class RoverRemoteControl(Node):
         self.leg_min = float(self.get_parameter('leg_min').value)
         self.leg_max = float(self.get_parameter('leg_max').value)
 
-        self.cmd_pub = self.create_publisher(TwistStamped, cmd_topic, 10)
+        self.cmd_pub = self.create_publisher(Twist, cmd_topic, 10)
         self.leg_pub = self.create_publisher(Float64MultiArray, leg_topic, 10)
         self.timer = self.create_timer(1.0 / rate_hz, self._publish)
 
         self.get_logger().info('')
-        self.get_logger().info('Rover remote control')
+        self.get_logger().info('Manual control')
         self.get_logger().info('--------------------------------')
         self.get_logger().info('Arrow up/down    : forward / backward')
         self.get_logger().info('Arrow left/right : yaw left / right')
@@ -56,16 +58,14 @@ class RoverRemoteControl(Node):
         self.get_logger().info('space            : stop drive')
         self.get_logger().info('q                : quit')
         self.get_logger().info('')
-        self.get_logger().info(f'Publishing drive to: {cmd_topic} [TwistStamped]')
+        self.get_logger().info(f'Publishing drive to: {cmd_topic} [Twist]')
         self.get_logger().info(f'Publishing legs  to: {leg_topic} [Float64MultiArray]')
         self._print_state()
 
     def _publish(self) -> None:
-        msg = TwistStamped()
-        msg.header.stamp = self.get_clock().now().to_msg()
-        msg.header.frame_id = 'base_link'
-        msg.twist.linear.x = float(self.v)
-        msg.twist.angular.z = float(self.w)
+        msg = Twist()
+        msg.linear.x = float(self.v)
+        msg.angular.z = float(self.w)
         self.cmd_pub.publish(msg)
 
     def _publish_legs(self) -> None:
@@ -146,10 +146,10 @@ def read_key(timeout_s: float = 0.05) -> str | None:
 
 def main() -> None:
     rclpy.init()
-    node = RoverRemoteControl()
+    node = ManualControl()
 
     if not sys.stdin.isatty():
-        node.get_logger().error('rover_remote_control requires an interactive terminal.')
+        node.get_logger().error('manual_control requires an interactive terminal.')
         node.destroy_node()
         rclpy.shutdown()
         return

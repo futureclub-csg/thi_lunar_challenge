@@ -33,6 +33,13 @@ diff_drive_controller:
     linear.x.has_velocity_limits: true
     linear.x.max_velocity: 0.6
     linear.x.min_velocity: -0.6
+    # The light rover tilts by several degrees on abrupt forward-speed changes and flips on a step to full speed (lunar
+    # gravity); a stop from 0.6 m/s with this limit takes 1.2 s and 0.38 m (docs/terrain_validation.md). The controller enforces
+    # it for every command source, also after a timeout or a stop by the motion command gate. Turn rate is not ramped:
+    # steps up to 1.2 rad/s tilt the rover by < 0.2 deg.
+    linear.x.has_acceleration_limits: true
+    linear.x.max_acceleration: 0.5
+    linear.x.min_acceleration: -0.5
     angular.z.has_velocity_limits: true
     angular.z.max_velocity: 1.2
     angular.z.min_velocity: -1.2

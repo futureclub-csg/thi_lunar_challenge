@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>rover_gazebo</name>
-  <version>0.2.0</version>
-  <description>Gazebo Sim launch and utilities for the student rover.</description>
+  <version>0.3.0</version>
+  <description>Gazebo Sim launch files, simulation interface nodes and visualization for the lunar rover.</description>
   <maintainer email="todo@example.com">THI Rover</maintainer>
   <license>MIT</license>
 

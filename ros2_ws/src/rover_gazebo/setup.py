@@ -6,7 +6,7 @@ package_name = 'rover_gazebo'
 
 setup(
     name=package_name,
-    version='0.2.0',
+    version='0.3.0',
     packages=[package_name],
     data_files=[
         ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
@@ -24,13 +24,13 @@ setup(
     zip_safe=True,
     maintainer='THI Rover',
     maintainer_email='todo@example.com',
-    description='Gazebo Sim launch and utilities for the student rover.',
+    description='Gazebo Sim launch files, simulation interface nodes and visualization for the lunar rover.',
     license='MIT',
     entry_points={
         'console_scripts': [
-            'cmd_vel_relay = rover_gazebo.cmd_vel_relay:main',
+            'motion_command_gate = rover_gazebo.motion_command_gate:main',
             'odom_relay = rover_gazebo.odom_relay:main',
-            'rover_remote_control = rover_gazebo.rover_remote_control:main',
+            'manual_control = rover_gazebo.manual_control:main',
             'scan_rays = rover_gazebo.scan_rays:main',
         ],
     },

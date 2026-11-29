@@ -1,7 +1,7 @@
 <?xml version="1.0" ?>
 <!-- GENERATED FILE - do not edit by hand. Terrain parameters: rim crest floor 0.35 m, rim sigma floor 0.19 m, ground lift 0.04 m. -->
 <sdf version="1.9">
-  <world name="competition_luna_scene_02">
+  <world name="luna_training_scene_02">
     <gravity>0 0 -1.62</gravity>
     <magnetic_field>0 0 0</magnetic_field>
     <atmosphere type="adiabatic"/>

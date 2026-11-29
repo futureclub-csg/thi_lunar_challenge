@@ -26,7 +26,7 @@ def generate_launch_description():
     robot_description = ParameterValue(Command([
         FindExecutable(name='xacro'), ' ',
         PathJoinSubstitution([
-            FindPackageShare('rover_description'), 'urdf', 'student_rover.urdf.xacro'
+            FindPackageShare('rover_description'), 'urdf', 'lunar_rover.urdf.xacro'
         ])
     ]), value_type=str)
 
@@ -76,7 +76,7 @@ def generate_launch_description():
         arguments=[
             '-d',
             PathJoinSubstitution([
-                FindPackageShare('rover_gazebo'), 'rviz', 'participant_rover.rviz'
+                FindPackageShare('rover_gazebo'), 'rviz', 'rover.rviz'
             ]),
         ],
         parameters=[{'use_sim_time': True}],
@@ -111,7 +111,7 @@ def generate_launch_description():
         package='ros_gz_sim',
         executable='create',
         output='screen',
-        arguments=['-name', 'student_rover', '-topic', 'robot_description', '-z', '0.30'],
+        arguments=['-name', 'lunar_rover', '-topic', 'robot_description', '-z', '0.30'],
     )
 
     controller_startup = ExecuteProcess(
@@ -148,15 +148,11 @@ def generate_launch_description():
         ),
     )
 
-    cmd_vel_relay = Node(
+    motion_command_gate = Node(
         package='rover_gazebo',
-        executable='cmd_vel_relay',
+        executable='motion_command_gate',
         output='screen',
-        parameters=[{
-            'input_topic': '/cmd_vel',
-            'output_topic': '/diff_drive_controller/cmd_vel',
-            'use_sim_time': True,
-        }],
+        parameters=[{'use_sim_time': True}],
     )
 
     odom_relay = Node(
@@ -166,7 +162,8 @@ def generate_launch_description():
         parameters=[{
             'input_topic': '/diff_drive_controller/odom',
             'output_topic': '/odom',
-            'use_sim_time': True,
+            # No use_sim_time: the relay does not use time, and a node on simulation time must process the ~1000 Hz /clock
+            # messages in Python (about 0.4 CPU cores).
         }],
     )
 
@@ -179,11 +176,11 @@ def generate_launch_description():
 
     return LaunchDescription([
         models_path,
-        DeclareLaunchArgument('gui', default_value='true'),
+        DeclareLaunchArgument('gui', default_value='false', description='open the Gazebo window (default: headless Gazebo)'),
         DeclareLaunchArgument(
             'world',
             default_value=PathJoinSubstitution([
-                FindPackageShare('rover_gazebo'), 'worlds', 'competition_luna_scene_02.sdf'
+                FindPackageShare('rover_gazebo'), 'worlds', 'luna_training_scene_02.sdf'
             ]),
         ),
         DeclareLaunchArgument('camera_bridge', default_value='false'),
@@ -197,7 +194,7 @@ def generate_launch_description():
         spawn_rover,
         start_controllers,
         after_controllers,
-        cmd_vel_relay,
+        motion_command_gate,
         odom_relay,
         scan_rays,
     ])
