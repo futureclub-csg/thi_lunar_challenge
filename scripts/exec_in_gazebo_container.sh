@@ -58,30 +58,44 @@ if [[ "${software_gl}" == "1" || "${software_gl}" == "true" || "${software_gl}" 
   )
 fi
 
+# The command inside the container records its process id. If this script is ended by a closed terminal (SIGHUP), by SIGTERM or, without a
+# terminal, by SIGINT, the trap stops that process (Ctrl+C-style, to its whole process group: `ros2 run` has a child), because `docker exec`
+# does not: the program would run on, unseen, as an orphan. In a terminal Ctrl+C reaches the program directly through the terminal.
+pidfile="/tmp/thirover-run-$$.pid"
+stop_command_in_container() {
+  docker exec "${container_name}" bash -c "[[ -f '${pidfile}' ]] && pid=\$(<'${pidfile}'); kill -INT -- -\${pid} 2>/dev/null || kill -INT \${pid}" >/dev/null 2>&1 || true
+}
+trap 'stop_command_in_container; exit 143' HUP TERM
+trap '[[ -t 0 ]] || stop_command_in_container' INT
+
 if [[ "${mode}" == "root" ]]; then
   home_dir="/tmp/thirover-root"
   runtime_dir="${home_dir}/runtime"
+  user_args=()
   docker exec "${container_name}" bash -lc "mkdir -p '${home_dir}' '${runtime_dir}' && chmod 700 '${runtime_dir}'"
-  exec docker exec "${docker_tty[@]}" \
-    "${gl_env[@]}" "${passthrough_env[@]}" \
-    -e HOME="${home_dir}" \
-    -e XDG_RUNTIME_DIR="${runtime_dir}" \
-    "${container_name}" \
-    bash -lc 'set -Eeo pipefail; source /opt/ros/jazzy/setup.bash; set -u; mkdir -p "$HOME"; cd /workspace/thirover; exec "$@"' \
-    bash "$@"
+else
+  host_uid="$(id -u)"
+  host_gid="$(id -g)"
+  home_dir="/tmp/thirover-user-${host_uid}"
+  runtime_dir="${home_dir}/runtime"
+  user_args=(-u "${host_uid}:${host_gid}")
+  docker exec "${container_name}" bash -lc "mkdir -p '${home_dir}' '${runtime_dir}' && chown '${host_uid}:${host_gid}' '${home_dir}' '${runtime_dir}' && chmod 700 '${runtime_dir}'"
 fi
 
-host_uid="$(id -u)"
-host_gid="$(id -g)"
-home_dir="/tmp/thirover-user-${host_uid}"
-runtime_dir="${home_dir}/runtime"
-
-docker exec "${container_name}" bash -lc "mkdir -p '${home_dir}' '${runtime_dir}' && chown '${host_uid}:${host_gid}' '${home_dir}' '${runtime_dir}' && chmod 700 '${runtime_dir}'"
-exec docker exec "${docker_tty[@]}" \
+# Run in the background and wait for it: a trapped signal interrupts `wait` at once, a foreground child would defer the trap until it ended.
+# (<&0 keeps the terminal as its input: background commands of a script would otherwise read /dev/null.)
+docker exec "${docker_tty[@]}" \
   "${gl_env[@]}" "${passthrough_env[@]}" \
-  -u "${host_uid}:${host_gid}" \
+  "${user_args[@]}" \
   -e HOME="${home_dir}" \
   -e XDG_RUNTIME_DIR="${runtime_dir}" \
   "${container_name}" \
-  bash -lc 'set -Eeo pipefail; source /opt/ros/jazzy/setup.bash; set -u; mkdir -p "$HOME"; cd /workspace/thirover; exec "$@"' \
-  bash "$@"
+  bash -lc 'set -Eeo pipefail; source /opt/ros/jazzy/setup.bash; set -u; mkdir -p "$HOME"; cd /workspace/thirover; echo $$ > "$1"; shift; exec "$@"' \
+  bash "${pidfile}" "$@" <&0 &
+docker_pid=$!
+wait "${docker_pid}" || status=$?
+status="${status:-0}"
+while (( status > 128 )) && kill -0 "${docker_pid}" 2>/dev/null; do     # woken by a trapped signal that was not meant to end the program
+  wait "${docker_pid}" && status=0 || status=$?
+done
+exit "${status}"

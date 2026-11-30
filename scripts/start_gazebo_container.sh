@@ -15,6 +15,8 @@ set -Eeuo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${repo_root}"
 
+"${repo_root}/scripts/check_wslg.sh"        # warns about WSLg "COPY MODE" (a WSL problem of the computer), see the script
+
 container_name="${THIROVER_GZ_CONTAINER:-thirover_gz_jazzy_gui}"
 image="${THIROVER_GZ_IMAGE:-ghcr.io/turnwald/thirover-gz-jazzy-gui:latest}"
 legacy_image="${THIROVER_GZ_LEGACY_IMAGE:-thirover-gz-jazzy-gui:latest}"
@@ -109,8 +111,11 @@ fi
 # --- build the workspace once, as the host user so that later rebuilds by students just work ---
 "${repo_root}/scripts/exec_in_gazebo_container.sh" --user bash -lc '
   cd /workspace/thirover/ros2_ws
-  if [[ ! -f install/setup.bash ]]; then
-    echo "Building the ROS 2 workspace (first start only)..."
+  # build on the first start, and again when a package was added since the last build (for example after a git pull)
+  needs_build=0; [[ -f install/setup.bash ]] || needs_build=1
+  for package_dir in src/*/; do [[ -d "install/$(basename "${package_dir}")" ]] || needs_build=1; done
+  if (( needs_build )); then
+    echo "Building the ROS 2 workspace..."
     colcon build --symlink-install
   fi
 '

@@ -2,7 +2,7 @@
 # Run an autonomy implementation on the rover.
 #
 #   ./scripts/run_autonomy.sh                                  your implementation: rover_autonomy/autonomy_implementation.py
-#   ./scripts/run_autonomy.sh --example lidar_report           an example: lidar_report | camera_report | drive_forward_and_stop
+#   ./scripts/run_autonomy.sh --example lidar_report           an example: lidar_report | camera_report | drive_forward_and_stop | drive_while_clear | rotate_and_stop | beacon_report | marker_report
 #   ./scripts/run_autonomy.sh --implementation my_algo.py      your own file in this repository (or module name, or file:Class)
 #
 # Start the simulation first (./scripts/run_training_simulation.sh). Stop with Ctrl+C: the rover brakes smoothly.
