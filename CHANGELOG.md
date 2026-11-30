@@ -21,7 +21,8 @@ Training missions: a lunar environment with stations, a beacon and five training
   recorded in `outputs/mission_results/<mission>.json`; `ros2 service call /mission/restart std_srvs/srv/Trigger` restarts a mission.
 - **Examples** reworked as teaching material (one capability each, explicit units, comments): `lidar_report`, `camera_report`, `drive_forward_and_stop`
   (now: 3 s straight ahead), new `rotate_and_stop` (odometry closes the loop), `beacon_report`, new `marker_report` (ArUco detection).
-- **README** restructured around the workflow; every script documented with its equivalent ROS 2 command.
+- **README** shortened to what the repository is, the quick start, manual control, RViz and the first program; the challenge, missions, examples, ROS 2 interfaces and every
+  script with its equivalent ROS 2 command moved to `docs/challenge.md`.
 - **Environment**: regolith texture, a lower sun (42 degrees) with visible relief, the Earth in the sky of the Gazebo window, stations. Terrain geometry, collision
   geometry, rover, LiDAR and camera are unchanged (the geometry hash is pinned by a test). The Earth is not visible in the rover's camera (clipping distance 10 m).
 - **Fix**: the controllers could stay inactive after a slow start (the activation now waits for the first LiDAR scan).

@@ -169,7 +169,7 @@ consequences of collisions with crater rims are real.
 ## 5. Using ROS 2 directly (advanced)
 
 You may skip the runtime and write your own ROS 2 node. Permitted interfaces are those in the table of the
-[README](../README.md#ros-2-interfaces). Rules:
+[challenge reference](challenge.md#4-ros-2-interfaces-and-architecture). Rules:
 
 - Subscribe with sensor QoS (`rclpy.qos.qos_profile_sensor_data`, best effort) to `/scan` and `/front_camera/image_raw`.
 - Use simulation time: `use_sim_time:=true` (`/clock` is published).
