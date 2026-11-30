@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.4.0 (2026-11-30)
+
+Training missions: a lunar environment with stations, a beacon and five training missions.
+
+**Participants**
+- **Five training missions** (`./scripts/run_training_simulation.sh --mission <id or number>`, `--list-missions`): Level 1 beacon navigation (orientation, direct
+  navigation, obstacle avoidance), Level 2 visual target acquisition, Level 3 treasure hunt. Practical guide: `docs/training_guide.md`.
+- **Beacon**: the direction to the target in the rover frame (`sensors.beacon.bearing_rad`: 0 = ahead, positive = left, `None` = intentionally no direction;
+  ROS topic `/beacon/direction`), the Level 1 arrival indication (`sensors.target_reached`, `/target/arrived`) and camera calibration
+  (`sensors.camera_calibration`). `"beacon"` is a valid entry of `required_sensors`; a beacon without direction does not block your implementation.
+- **New example** `drive_while_clear` (drive while the LiDAR shows a free path, stop otherwise) and a two-minute first program in the README. The examples were
+  rewritten as learning material.
+- **No orphaned programs**: ending `run_autonomy.sh` or `run_manual_control.sh` with `q`, `Ctrl+C` or by closing the terminal now also stops the program
+  inside the container (`exec_in_gazebo_container.sh` signals it on SIGHUP/SIGTERM); previously a closed terminal left it running and the motion command gate
+  then reported several command sources.
+- **Science stations**: coloured plinth, ArUco marker (ids 11 to 14) on all four sides, mast and lamp; solid objects that the LiDAR sees.
+- **Evaluation** (training): the mission clock starts with the rover's first motion, times are simulation time; success is a stop within 1 m of the target
+  (or, for the orientation mission, a heading within 10 degrees); collisions (inferred from wheel odometry and ground truth), overturning and the track are
+  recorded in `outputs/mission_results/<mission>.json`; `ros2 service call /mission/restart std_srvs/srv/Trigger` restarts a mission.
+- **Examples** reworked as teaching material (one capability each, explicit units, comments): `lidar_report`, `camera_report`, `drive_forward_and_stop`
+  (now: 3 s straight ahead), new `rotate_and_stop` (odometry closes the loop), `beacon_report`, new `marker_report` (ArUco detection).
+- **README** restructured around the workflow; every script documented with its equivalent ROS 2 command.
+- **Environment**: regolith texture, a lower sun (42 degrees) with visible relief, the Earth in the sky of the Gazebo window, stations. Terrain geometry, collision
+  geometry, rover, LiDAR and camera are unchanged (the geometry hash is pinned by a test). The Earth is not visible in the rover's camera (clipping distance 10 m).
+- **Fix**: the controllers could stay inactive after a slow start (the activation now waits for the first LiDAR scan).
+- **WSL2**: the start scripts explain the `[WARN: COPY MODE]` window label (a WSLg shared-memory problem of the computer, not of this project) and how to fix it
+  (`scripts/check_wslg.sh`).
+
 ## v0.3.0 (2026-11-29)
 
 Autonomy framework, professional naming, one enforcement point for motion limits, lighter default training start.
