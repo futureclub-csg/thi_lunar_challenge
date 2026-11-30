@@ -3,20 +3,21 @@
 
 import math
 import time
-from pathlib import Path
 
 import numpy as np
 import pytest
 
 rclpy = pytest.importorskip('rclpy')
-from geometry_msgs.msg import Twist                       # noqa: E402
+from geometry_msgs.msg import Twist, Vector3Stamped       # noqa: E402
 from nav_msgs.msg import Odometry                         # noqa: E402
 from rclpy.executors import SingleThreadedExecutor        # noqa: E402
 from rclpy.parameter import Parameter                     # noqa: E402
-from rclpy.qos import qos_profile_sensor_data             # noqa: E402
-from sensor_msgs.msg import Image, LaserScan              # noqa: E402
+from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data   # noqa: E402
+from sensor_msgs.msg import CameraInfo, Image, LaserScan   # noqa: E402
+from std_msgs.msg import Bool                             # noqa: E402
 
-from rover_autonomy.autonomy_interface import STOP, AutonomyBase, MotionCommand, SensorData   # noqa: E402
+from rover_autonomy.autonomy_interface import (   # noqa: E402
+    STOP, AutonomyBase, MotionCommand, SensorData)
 from rover_autonomy import autonomy_runtime as rt         # noqa: E402
 
 RATE_HZ = 50.0
@@ -81,6 +82,34 @@ def test_odometry_yaw_and_velocity_conversion():
     assert (o.x_m, o.y_m, o.linear_mps, o.angular_radps) == (1.0, -2.0, 0.3, -0.2) and o.yaw_rad == pytest.approx(yaw)
 
 
+def make_beacon_msg(x, y, z=0.0):
+    m = Vector3Stamped()
+    m.header.stamp.sec, m.header.frame_id = 7, 'base_link'
+    m.vector.x, m.vector.y, m.vector.z = x, y, z
+    return m
+
+
+@pytest.mark.parametrize('x, y, expected_deg', [(1.0, 0.0, 0.0), (0.0, 1.0, 90.0), (0.0, -1.0, -90.0), (-1.0, 0.0, 180.0)])
+def test_beacon_bearing_is_zero_ahead_and_positive_to_the_left(x, y, expected_deg):
+    signal = rt.beacon_signal_from_msg(make_beacon_msg(x, y))
+    assert signal.available and signal.stamp_s == 7.0
+    assert math.cos(signal.bearing_rad - math.radians(expected_deg)) == pytest.approx(1.0)
+
+
+def test_beacon_nan_vector_means_no_signal_but_a_working_beacon():
+    signal = rt.beacon_signal_from_msg(make_beacon_msg(math.nan, math.nan, math.nan))
+    assert not signal.available and signal.bearing_rad is None and signal.stamp_s == 7.0
+
+
+def test_camera_info_conversion_gives_the_pinhole_matrix():
+    m = CameraInfo()
+    m.width, m.height = 320, 240
+    m.k = [277.1, 0.0, 160.5, 0.0, 277.2, 120.5, 0.0, 0.0, 1.0]
+    calibration = rt.camera_calibration_from_msg(m)
+    assert (calibration.width, calibration.height) == (320, 240)
+    assert calibration.matrix[0, 0] == 277.1 and calibration.matrix[1, 2] == 120.5 and calibration.matrix[2, 2] == 1.0
+
+
 # --- implementation loading -------------------------------------------------------------------------------------
 GOOD = """
 from rover_autonomy.autonomy_interface import AutonomyBase, MotionCommand
@@ -99,7 +128,9 @@ def write(tmp_path, name, text):
 
 def test_load_shipped_template_and_examples_by_module_name():
     for module in ('rover_autonomy.autonomy_implementation', 'rover_autonomy.examples.lidar_report',
-                   'rover_autonomy.examples.camera_report', 'rover_autonomy.examples.drive_forward_and_stop'):
+                   'rover_autonomy.examples.camera_report', 'rover_autonomy.examples.drive_forward_and_stop',
+                   'rover_autonomy.examples.rotate_and_stop', 'rover_autonomy.examples.beacon_report',
+                   'rover_autonomy.examples.marker_report'):
         assert isinstance(rt.load_implementation(module), AutonomyBase)
 
 
@@ -128,7 +159,7 @@ def test_load_missing_file_and_missing_class(tmp_path):
         rt.load_implementation(write(tmp_path, 'm.py', GOOD) + ':Missing')
 
 
-# --- shipped starting implementation and examples (independent of ROS and Gazebo) ----------------------------------
+# --- shipped starting implementation (the examples are tested in test_examples.py) ---------------------------------
 def make_sensors(time_s=0.0, lidar=True):
     scan = rt.lidar_scan_from_msg(make_scan_msg([2.0] * 181)) if lidar else None
     return SensorData(time_s=time_s, lidar=scan, lidar_age_s=0.0 if lidar else None)
@@ -138,38 +169,6 @@ def test_starting_implementation_stays_stationary():
     impl = rt.load_implementation('rover_autonomy.autonomy_implementation')
     impl.on_start()
     assert all(impl.step(make_sensors(t)) == STOP for t in np.arange(0.0, 5.0, 0.05))
-
-
-def test_lidar_example_reports_and_stays_stopped():
-    impl = rt.load_implementation('rover_autonomy.examples.lidar_report')
-    lines = []
-    impl.log = lines.append
-    impl.on_start()
-    assert impl.step(make_sensors(0.0)) == STOP and impl.step(make_sensors(0.5)) == STOP and impl.step(make_sensors(1.1)) == STOP
-    assert len(lines) == 2 and 'LiDAR: 181 rays, 181 valid' in lines[0] and '2.00 m' in lines[0]
-
-
-def test_camera_example_reports_and_saves_a_picture(tmp_path, monkeypatch):
-    cv2 = pytest.importorskip('cv2')
-    saved = []
-    monkeypatch.setattr(cv2, 'imwrite', lambda path, img: saved.append((path, img.shape)) or True)
-    impl = rt.load_implementation('rover_autonomy.examples.camera_report')
-    lines = []
-    impl.log = lines.append
-    impl.on_start()
-    cam = rt.camera_image_from_msg(make_image_msg(width=320, height=240))
-    assert impl.step(SensorData(time_s=0.0, camera=cam, camera_age_s=0.0)) == STOP
-    assert saved == [('/tmp/front_camera.png', (240, 320, 3))] and 'camera: 320x240' in lines[0]
-
-
-def test_motion_example_generates_forward_pause_turn_stop_without_sensors():
-    impl = rt.load_implementation('rover_autonomy.examples.drive_forward_and_stop')
-    assert impl.required_sensors == ()
-    impl.on_start()
-    cmds = [impl.step(SensorData(time_s=10.0 + t)) for t in np.arange(0.0, 8.0, 0.1)]
-    assert cmds[0] == MotionCommand(0.2, 0.0) and cmds[25] == STOP            # forward, then pause
-    assert cmds[45] == MotionCommand(0.0, 0.5) and cmds[-1] == STOP           # turn left, then stop
-    assert all(abs(c.linear_mps) <= 0.2 and abs(c.angular_radps) <= 0.5 for c in cmds)
 
 
 # --- runtime behaviour with fake sensors ------------------------------------------------------------------------
@@ -335,3 +334,43 @@ def test_sensor_data_before_the_simulation_clock_runs_is_ignored(rig):
     r.runtime._now_s = lambda: 0.0
     r.run(0.4)
     assert r.runtime._received_at['lidar'] is None and not r.cmds and r.runtime.impl.steps == 0
+
+
+class Observer(AutonomyBase):
+    """Records the sensor data of the latest step."""
+    required_sensors = ('beacon',)
+
+    def __init__(self):
+        self.last = None
+
+    def step(self, sensors):
+        self.last = sensors
+        return STOP
+
+
+def test_beacon_without_direction_is_a_fresh_signal_and_does_not_block_the_implementation(rig):
+    r = rig(Observer())
+    beacon_pub = r.fake.create_publisher(Vector3Stamped, '/beacon/direction', qos_profile_sensor_data)
+    nan = float('nan')
+    r.run_until(lambda: (beacon_pub.publish(make_beacon_msg(nan, nan, nan)), r.runtime.impl.last)[1] is not None)
+    assert r.runtime.impl.last.beacon.bearing_rad is None and r.runtime.impl.last.beacon_age_s < 0.5
+
+
+def test_silent_beacon_blocks_a_beacon_dependent_implementation(rig):
+    r = rig(Observer())
+    r.run(0.6)                                          # no beacon message ever arrives
+    assert r.runtime.impl.last is None and r.last() == (0.0, 0.0)
+
+
+def test_arrival_indication_and_camera_calibration_reach_the_implementation(rig):
+    class Reader(Observer):
+        required_sensors = ('lidar',)
+    r = rig(Reader())
+    latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+    arrived_pub = r.fake.create_publisher(Bool, '/target/arrived', latched)
+    info_pub = r.fake.create_publisher(CameraInfo, '/front_camera/camera_info', qos_profile_sensor_data)
+    info = CameraInfo()
+    info.width, info.height, info.k = 320, 240, [277.0, 0.0, 160.0, 0.0, 277.0, 120.0, 0.0, 0.0, 1.0]
+    arrived_pub.publish(Bool(data=True))
+    r.run_until(lambda: (info_pub.publish(info), r.runtime.impl.last)[1] is not None and r.runtime.impl.last.camera_calibration is not None)
+    assert r.runtime.impl.last.target_reached is True and r.runtime.impl.last.camera_calibration.fx == 277.0

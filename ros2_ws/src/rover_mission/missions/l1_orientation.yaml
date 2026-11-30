@@ -1,0 +1,16 @@
+# Level 1, milestone "Orient": turn the rover until it faces the beacon. The rover starts facing away from the target.
+id: l1_orientation
+number: 1
+level: 1
+title: Orientation
+summary: >
+  A beacon continuously gives the direction to a station behind the rover. Acquire the signal and turn the rover until it faces
+  the station. Nothing has to be driven.
+time_limit_s: 60
+spawn: {x_m: 0.0, y_m: 0.0, yaw_rad: 3.1416}
+targets:
+  - {id: alpha, model: science_station_orange, x_m: -0.9, y_m: 2.5, z_m: 0.040}
+goal: alpha
+beacon: {mode: always}
+arrival_indicator_radius_m: 1.0
+success: {kind: orient, heading_tolerance_rad: 0.1745, dwell_s: 1.5}     # heading within 10 degrees for 1.5 s (turning in place has a dead zone below about 0.6 rad/s)

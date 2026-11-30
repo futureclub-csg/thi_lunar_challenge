@@ -1,0 +1,16 @@
+# Level 2: the beacon guides the rover to a target region; inside it the signal is off and the camera has to do the rest.
+id: l2_visual
+number: 4
+level: 2
+title: Visual acquisition
+summary: >
+  The beacon brings you towards a station, then switches off for good once the rover is within 3 m of it. The station is
+  recognisable by its colour and its ArUco marker. Use the camera to find it, approach it and stop next to it.
+  There is no arrival signal: only the camera shows you where the station is.
+time_limit_s: 300
+spawn: {x_m: 0.2, y_m: -2.9, yaw_rad: 0.0}
+targets:
+  - {id: charlie, model: science_station_magenta, x_m: -0.9, y_m: 2.5, z_m: 0.040}
+goal: charlie
+beacon: {mode: until_region, cutoff_radius_m: 3.0}
+success: {kind: arrive, arrival_radius_m: 1.0, stop_speed_mps: 0.05, dwell_s: 1.5}

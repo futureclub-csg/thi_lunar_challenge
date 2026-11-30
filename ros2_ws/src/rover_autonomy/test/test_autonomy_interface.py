@@ -7,7 +7,8 @@ import numpy as np
 import pytest
 
 from rover_autonomy.autonomy_interface import (
-    ROVER_LIMITS, STOP, AutonomyBase, CameraImage, LidarScan, MotionCommand, RoverLimits, SensorData, validate_command)
+    ROVER_LIMITS, STOP, AutonomyBase, BeaconSignal, CameraCalibration, CameraImage, LidarScan, MotionCommand, RoverLimits, SensorData,
+    validate_command)
 
 
 def make_scan(ranges, angle_min=-math.pi / 2, increment=math.pi / 180, rmin=0.1, rmax=8.0):
@@ -61,6 +62,21 @@ def test_all_invalid_scan_is_handled():
 def test_camera_image_shape_accessors():
     img = CameraImage(stamp_s=0.0, frame_id='front_camera_link', rgb=np.zeros((240, 320, 3), np.uint8))
     assert (img.width, img.height) == (320, 240)
+
+
+# --- beacon and calibration ------------------------------------------------------------------------------
+def test_beacon_signal_without_bearing_is_unavailable():
+    assert BeaconSignal(0.0, 0.3).available and not BeaconSignal(0.0, None).available
+
+
+def test_camera_calibration_matrix_is_the_opencv_camera_matrix():
+    k = CameraCalibration(width=320, height=240, fx=277.0, fy=278.0, cx=160.0, cy=120.0).matrix
+    assert k.tolist() == [[277.0, 0.0, 160.0], [0.0, 278.0, 120.0], [0.0, 0.0, 1.0]]
+
+
+def test_new_sensor_fields_default_to_not_received():
+    data = SensorData(time_s=1.0)
+    assert data.beacon is None and data.beacon_age_s is None and data.camera_calibration is None and data.target_reached is False
 
 
 # --- command validation --------------------------------------------------------------------------------

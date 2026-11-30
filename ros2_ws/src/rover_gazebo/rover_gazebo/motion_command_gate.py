@@ -31,7 +31,9 @@ class MotionCommandGate(Node):
         self.declare_parameter('output_topic', '/diff_drive_controller/cmd_vel')
         self.declare_parameter('command_timeout_s', 0.5)
         self.declare_parameter('publish_rate_hz', 50.0)
-        p = lambda name: self.get_parameter(name).value
+
+        def p(name):
+            return self.get_parameter(name).value
 
         self.input_topic = p('input_topic')
         self.timeout_s = float(p('command_timeout_s'))

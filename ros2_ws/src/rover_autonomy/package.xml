@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>rover_autonomy</name>
-  <version>0.3.0</version>
+  <version>0.4.0</version>
   <description>Autonomy framework for the lunar rover: interface, ROS 2 runtime, editable implementation and examples.</description>
   <maintainer email="todo@example.com">THI Rover</maintainer>
   <license>MIT</license>

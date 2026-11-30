@@ -111,12 +111,16 @@ def generate_launch_description():
         package='ros_gz_sim',
         executable='create',
         output='screen',
-        arguments=['-name', 'lunar_rover', '-topic', 'robot_description', '-z', '0.30'],
+        arguments=['-name', 'lunar_rover', '-topic', 'robot_description', '-z', '0.30',
+                   '-x', LaunchConfiguration('spawn_x'), '-y', LaunchConfiguration('spawn_y'), '-Y', LaunchConfiguration('spawn_yaw')],
     )
 
     controller_startup = ExecuteProcess(
         cmd=[
             'bash', '-lc',
+            # The first /scan means the render context is initialised. Activating controllers earlier can stall behind that
+            # initialisation: the controller manager's 5 s switch timeout then expires and leaves the leg controller claimed but inactive.
+            'ros2 topic echo --once --qos-reliability best_effort /scan >/dev/null 2>&1; '
             'attempt=1; until '
             'ros2 run controller_manager spawner '
             'joint_state_broadcaster diff_drive_controller leg_position_controller '
@@ -184,6 +188,9 @@ def generate_launch_description():
             ]),
         ),
         DeclareLaunchArgument('camera_bridge', default_value='false'),
+        DeclareLaunchArgument('spawn_x', default_value='0.0', description='rover start position x [m]'),
+        DeclareLaunchArgument('spawn_y', default_value='0.0', description='rover start position y [m]'),
+        DeclareLaunchArgument('spawn_yaw', default_value='0.0', description='rover start heading [rad]'),
         DeclareLaunchArgument('rviz', default_value='false'),
         gz_gui,
         gz_headless,

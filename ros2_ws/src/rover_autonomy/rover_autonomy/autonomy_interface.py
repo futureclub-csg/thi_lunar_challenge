@@ -6,7 +6,7 @@ unit-tested without a simulator (see ``test/``). The ROS 2 side is ``autonomy_ru
     Autonomy implementation  (your code: subclass of AutonomyBase)
               |   SensorData  ->  MotionCommand      <- this module
     Autonomy runtime         (ROS 2 node: subscriptions, conversion, control loop, safety)
-              |   /scan  /front_camera/image_raw  /odom   |   /cmd_vel
+              |   /scan  /front_camera/image_raw  /odom  /beacon/direction  /target/arrived   |   /cmd_vel
     ROS 2 runtime / motion command gate / Gazebo or physical rover
 
 Conventions (all SI units)
@@ -128,6 +128,40 @@ class Odometry2D:
 
 
 @dataclass(frozen=True)
+class BeaconSignal:
+    """Directional beacon: where the goal is, relative to the rover (no distance, no coordinates).
+
+    ``bearing_rad`` is measured from the rover's forward axis, counter-clockwise: 0 = straight ahead, positive = to the left,
+    negative = to the right, +-pi = behind. ``None`` means the beacon is *intentionally* not providing a direction (for example
+    inside the target region in Level 2, or in Level 3); the beacon itself is working. A beacon that stops delivering messages
+    shows up as a growing ``SensorData.beacon_age_s`` instead.
+    """
+    stamp_s: float
+    bearing_rad: Optional[float]
+
+    @property
+    def available(self) -> bool:
+        return self.bearing_rad is not None
+
+
+@dataclass(frozen=True)
+class CameraCalibration:
+    """Pinhole model of the front camera (ROS ``sensor_msgs/CameraInfo``): focal lengths and principal point in pixels."""
+    width: int
+    height: int
+    fx: float
+    fy: float
+    cx: float
+    cy: float
+    distortion: Tuple[float, ...] = ()
+
+    @property
+    def matrix(self) -> np.ndarray:
+        """Camera matrix K (3 x 3), as used by OpenCV."""
+        return np.array([[self.fx, 0.0, self.cx], [0.0, self.fy, self.cy], [0.0, 0.0, 1.0]])
+
+
+@dataclass(frozen=True)
 class SensorData:
     """Everything an implementation may use in one control step.
 
@@ -142,9 +176,13 @@ class SensorData:
     lidar_age_s: Optional[float] = None
     camera_age_s: Optional[float] = None
     odometry_age_s: Optional[float] = None
+    beacon: Optional[BeaconSignal] = None
+    beacon_age_s: Optional[float] = None
+    camera_calibration: Optional[CameraCalibration] = None    # constant; not subject to ``required_sensors``
+    target_reached: bool = False        # Level 1 only: the rover is within the arrival radius of the target (always False otherwise)
 
 
-SENSOR_NAMES = ("lidar", "camera", "odometry")
+SENSOR_NAMES = ("lidar", "camera", "odometry", "beacon")
 
 
 # --- commands ---------------------------------------------------------------------------------------------------
@@ -183,8 +221,9 @@ class AutonomyBase:
 
     Subclass it, override ``step`` (and optionally ``on_start`` / ``on_stop``), and the runtime does the rest:
 
-    ``required_sensors``  names (``"lidar"``, ``"camera"``, ``"odometry"``) that must be fresh for ``step`` to run. While one
-                          is missing or stale the rover is stopped and ``step`` is not called. Default: LiDAR only.
+    ``required_sensors``  names (``"lidar"``, ``"camera"``, ``"odometry"``, ``"beacon"``) that must be fresh for ``step`` to
+                          run. While one is missing or stale the rover is stopped and ``step`` is not called. Default: LiDAR
+                          only. A beacon without a direction (``bearing_rad is None``) is *fresh*: only a silent beacon blocks.
     ``on_start()``        called once before the first ``step``.
     ``step(sensors)``     called at the runtime's control rate (default 20 Hz); returns a ``MotionCommand``.
     ``on_stop()``         called once at shutdown (the rover is stopped afterwards by the runtime).

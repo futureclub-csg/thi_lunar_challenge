@@ -1,0 +1,15 @@
+# Level 1, milestone "Navigate": drive to the beacon along a free corridor (no crater rim between start and station).
+id: l1_direct
+number: 2
+level: 1
+title: Direct navigation
+summary: >
+  Turn towards the beacon, drive to the station and stop next to it. The straight line is free of craters and rocks.
+time_limit_s: 180
+spawn: {x_m: 0.2, y_m: -2.9, yaw_rad: 0.0}
+targets:
+  - {id: alpha, model: science_station_orange, x_m: -0.9, y_m: 2.5, z_m: 0.040}
+goal: alpha
+beacon: {mode: always}
+arrival_indicator_radius_m: 1.0
+success: {kind: arrive, arrival_radius_m: 1.0, stop_speed_mps: 0.05, dwell_s: 1.5}

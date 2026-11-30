@@ -2,7 +2,8 @@
 """Autonomy runtime: runs an autonomy implementation on the rover through ROS 2.
 
 Responsibilities (infrastructure only: no obstacle avoidance, no goal logic)
-    * subscribe to ``/scan``, ``/front_camera/image_raw``, ``/odom`` and convert the messages to ``SensorData``
+    * subscribe to ``/scan``, ``/front_camera/image_raw`` (+ ``camera_info``), ``/odom``, ``/beacon/direction`` and ``/target/arrived``
+      and convert the messages to ``SensorData``
     * call ``implementation.step(sensors)`` at a fixed rate and publish the result as ``geometry_msgs/Twist`` on ``/cmd_vel``
     * safety: stop on missing or stale required sensors, invalid commands, exceptions in ``step``; stop on shutdown.
       Velocity and acceleration limits are not applied here: the rover's drive controller enforces them for every command
@@ -27,15 +28,17 @@ from typing import Optional
 
 import numpy as np
 import rclpy
-from geometry_msgs.msg import Twist
+from geometry_msgs.msg import Twist, Vector3Stamped
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from rclpy.signals import SignalHandlerOptions
-from sensor_msgs.msg import Image, LaserScan
+from sensor_msgs.msg import CameraInfo, Image, LaserScan
+from std_msgs.msg import Bool
 
 from rover_autonomy.autonomy_interface import (
-    SENSOR_NAMES, STOP, AutonomyBase, CameraImage, LidarScan, MotionCommand, Odometry2D, SensorData, validate_command)
+    SENSOR_NAMES, STOP, AutonomyBase, BeaconSignal, CameraCalibration, CameraImage, LidarScan, MotionCommand, Odometry2D, SensorData,
+    validate_command)
 
 DEFAULT_IMPLEMENTATION = 'rover_autonomy.autonomy_implementation'
 
@@ -72,6 +75,18 @@ def odometry_from_msg(msg: Odometry) -> Odometry2D:
         linear_mps=msg.twist.twist.linear.x, angular_radps=msg.twist.twist.angular.z)
 
 
+def beacon_signal_from_msg(msg: Vector3Stamped) -> BeaconSignal:
+    """``/beacon/direction``: unit vector towards the goal in the rover frame; NaN = the beacon provides no direction."""
+    v = msg.vector
+    bearing = None if any(math.isnan(c) for c in (v.x, v.y, v.z)) else math.atan2(v.y, v.x)
+    return BeaconSignal(stamp_s=_stamp_s(msg.header.stamp), bearing_rad=bearing)
+
+
+def camera_calibration_from_msg(msg: CameraInfo) -> CameraCalibration:
+    return CameraCalibration(width=int(msg.width), height=int(msg.height), fx=float(msg.k[0]), fy=float(msg.k[4]),
+                             cx=float(msg.k[2]), cy=float(msg.k[5]), distortion=tuple(float(d) for d in msg.d))
+
+
 def twist_from_command(command: MotionCommand) -> Twist:
     msg = Twist()
     msg.linear.x = float(command.linear_mps)
@@ -84,6 +99,41 @@ class ImplementationError(Exception):
     """The autonomy implementation could not be loaded; the message tells the user what to fix."""
 
 
+def _import_module(target: str):
+    """Import a module by name or from a ``.py`` file; any problem becomes an ``ImplementationError`` that says what to fix."""
+    try:
+        if not target.endswith('.py'):
+            return importlib.import_module(target)
+        path = Path(target).expanduser().resolve()
+        if not path.is_file():
+            raise ImplementationError(f'file not found: {path}')
+        module_spec = importlib.util.spec_from_file_location(path.stem, path)
+        module = importlib.util.module_from_spec(module_spec)
+        sys.modules[path.stem] = module
+        module_spec.loader.exec_module(module)
+        return module
+    except ImplementationError:
+        raise
+    except Exception as exc:  # syntax errors, missing imports, errors at import time
+        raise ImplementationError(f'cannot import {target!r}: {type(exc).__name__}: {exc}') from exc
+
+
+def _find_class(module, target: str, class_name: str):
+    """The named class, or the single ``AutonomyBase`` subclass defined in the module."""
+    if class_name:
+        cls = getattr(module, class_name, None)
+        if cls is None:
+            raise ImplementationError(f'{target!r} has no class {class_name!r}')
+        return cls
+    candidates = [c for _, c in inspect.getmembers(module, inspect.isclass)
+                  if issubclass(c, AutonomyBase) and c is not AutonomyBase and c.__module__ == module.__name__]
+    if len(candidates) != 1:
+        raise ImplementationError(
+            f'{target!r} must define exactly one subclass of AutonomyBase (found {len(candidates)}); '
+            f'select one with "{target}:ClassName"')
+    return candidates[0]
+
+
 def load_implementation(spec: str) -> AutonomyBase:
     """Instantiate an autonomy implementation.
 
@@ -92,34 +142,7 @@ def load_implementation(spec: str) -> AutonomyBase:
     module is used.
     """
     target, _, class_name = spec.partition(':')
-    try:
-        if target.endswith('.py'):
-            path = Path(target).expanduser().resolve()
-            if not path.is_file():
-                raise ImplementationError(f'file not found: {path}')
-            module_spec = importlib.util.spec_from_file_location(path.stem, path)
-            module = importlib.util.module_from_spec(module_spec)
-            sys.modules[path.stem] = module
-            module_spec.loader.exec_module(module)
-        else:
-            module = importlib.import_module(target)
-    except ImplementationError:
-        raise
-    except Exception as exc:  # syntax errors, missing imports, errors at import time
-        raise ImplementationError(f'cannot import {target!r}: {type(exc).__name__}: {exc}') from exc
-
-    if class_name:
-        cls = getattr(module, class_name, None)
-        if cls is None:
-            raise ImplementationError(f'{target!r} has no class {class_name!r}')
-    else:
-        candidates = [c for _, c in inspect.getmembers(module, inspect.isclass)
-                      if issubclass(c, AutonomyBase) and c is not AutonomyBase and c.__module__ == module.__name__]
-        if len(candidates) != 1:
-            raise ImplementationError(
-                f'{target!r} must define exactly one subclass of AutonomyBase (found {len(candidates)}); '
-                f'select one with "{target}:ClassName"')
-        cls = candidates[0]
+    cls = _find_class(_import_module(target), target, class_name)
     try:
         instance = cls()
     except Exception as exc:
@@ -142,8 +165,13 @@ class AutonomyRuntime(Node):
         self.declare_parameter('scan_topic', '/scan')
         self.declare_parameter('image_topic', '/front_camera/image_raw')
         self.declare_parameter('odom_topic', '/odom')
+        self.declare_parameter('beacon_topic', '/beacon/direction')
+        self.declare_parameter('arrived_topic', '/target/arrived')
+        self.declare_parameter('camera_info_topic', '/front_camera/camera_info')
         self.declare_parameter('cmd_vel_topic', '/cmd_vel')
-        p = lambda name: self.get_parameter(name).value
+
+        def p(name):
+            return self.get_parameter(name).value
 
         self.sensor_timeout_s = float(p('sensor_timeout_s'))
         self.control_period_s = 1.0 / float(p('control_rate_hz'))
@@ -156,12 +184,18 @@ class AutonomyRuntime(Node):
         self._received_at = {name: None for name in SENSOR_NAMES}   # node-clock time of arrival
         self._last_log = {}
         self._waiting_announced = False
+        self._calibration: Optional[CameraCalibration] = None
+        self._target_reached = False
         self._steps = 0
         self._shutting_down = False
 
         self.create_subscription(LaserScan, p('scan_topic'), self._on_scan, qos_profile_sensor_data)
         self.create_subscription(Image, p('image_topic'), self._on_image, qos_profile_sensor_data)
         self.create_subscription(Odometry, p('odom_topic'), self._on_odometry, qos_profile_sensor_data)
+        self.create_subscription(Vector3Stamped, p('beacon_topic'), self._on_beacon, qos_profile_sensor_data)
+        self.create_subscription(CameraInfo, p('camera_info_topic'), self._on_camera_info, qos_profile_sensor_data)
+        latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.create_subscription(Bool, p('arrived_topic'), self._on_arrived, latched)
         self.cmd_pub = self.create_publisher(Twist, p('cmd_vel_topic'), 10)
 
         try:
@@ -196,11 +230,22 @@ class AutonomyRuntime(Node):
     def _on_odometry(self, msg: Odometry) -> None:
         self._store('odometry', odometry_from_msg, msg)
 
+    def _on_beacon(self, msg: Vector3Stamped) -> None:
+        self._store('beacon', beacon_signal_from_msg, msg)
+
+    def _on_camera_info(self, msg: CameraInfo) -> None:
+        self._calibration = camera_calibration_from_msg(msg)
+
+    def _on_arrived(self, msg: Bool) -> None:
+        self._target_reached = bool(msg.data)
+
     def snapshot(self, now_s: float) -> SensorData:
         age = {n: (None if self._received_at[n] is None else max(0.0, now_s - self._received_at[n])) for n in SENSOR_NAMES}
         return SensorData(
             time_s=now_s, lidar=self._latest['lidar'], camera=self._latest['camera'], odometry=self._latest['odometry'],
-            lidar_age_s=age['lidar'], camera_age_s=age['camera'], odometry_age_s=age['odometry'])
+            lidar_age_s=age['lidar'], camera_age_s=age['camera'], odometry_age_s=age['odometry'],
+            beacon=self._latest['beacon'], beacon_age_s=age['beacon'],
+            camera_calibration=self._calibration, target_reached=self._target_reached)
 
     def sensor_problem(self, sensors: SensorData) -> Optional[str]:
         """Why ``step`` must not run now (a required sensor is missing or stale), or ``None``."""

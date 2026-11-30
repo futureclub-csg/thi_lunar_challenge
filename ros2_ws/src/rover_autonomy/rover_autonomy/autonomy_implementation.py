@@ -11,6 +11,9 @@ What you get in ``step(sensors)``              (full reference: docs/autonomy_in
     sensors.lidar     LidarScan   raw ranges_m + angles_rad; .valid marks usable rays; .nearest(a_min, a_max), .points_xy_m()
     sensors.camera    CameraImage RGB uint8 array .rgb with shape (240, 320, 3)
     sensors.odometry  Odometry2D  x, y, yaw (wheel odometry, drifts), linear and angular velocity
+    sensors.beacon    BeaconSignal .bearing_rad = direction to the goal (0 = ahead, > 0 = left, None = no signal; Levels 1 and 2)
+    sensors.target_reached  bool   Level 1 only: the rover is within the arrival radius of the target
+    sensors.camera_calibration  CameraCalibration  focal lengths and principal point of the camera, in pixels
     sensors.time_s    robot clock in seconds (simulation time); *_age_s tells how old each measurement is
 What you return                                 MotionCommand(linear_mps=..., angular_radps=...)
     linear_mps    forward speed in m/s (negative = backward), limit +-0.6
@@ -27,8 +30,8 @@ from rover_autonomy.autonomy_interface import STOP, AutonomyBase, MotionCommand,
 
 
 class AutonomyImplementation(AutonomyBase):
-    # Sensors that must be fresh before step() runs; otherwise the rover is stopped. Add "camera" / "odometry" if you use them.
-    required_sensors = ("lidar",)
+    # Sensors that must be fresh before step() runs; otherwise the rover is stopped. Add "camera", "odometry" or "beacon" if you use them.
+    required_sensors = ('lidar',)
 
     def on_start(self) -> None:
         """Called once before the first step. Create your state here."""
@@ -38,7 +41,7 @@ class AutonomyImplementation(AutonomyBase):
 
         # 1. SENSOR PROCESSING
         #    Turn raw measurements into the quantities you need (filtered ranges, sector minima, image features, ...).
-        scan = sensors.lidar                      # LidarScan (never None here: lidar is a required sensor)
+        #    For example:  scan = sensors.lidar   (a LidarScan: never None here, because lidar is a required sensor)
         # TODO
 
         # 2. OBSTACLE DETECTION

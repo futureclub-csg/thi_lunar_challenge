@@ -1,0 +1,16 @@
+# Level 3: no beacon. Three stations in an unknown part of the field; find and reach all of them.
+id: l3_treasure
+number: 5
+level: 3
+title: Treasure hunt
+summary: >
+  There is no beacon. Three stations of different colours and markers are spread over the field. Explore, recognise them with
+  the camera and stop next to each. Every station counts once.
+time_limit_s: 900
+spawn: {x_m: 0.0, y_m: 0.0, yaw_rad: 0.0}
+targets:
+  - {id: t1, model: science_station_orange, x_m: -4.7, y_m: 6.3, z_m: 0.036}
+  - {id: t2, model: science_station_magenta, x_m: 9.0, y_m: 3.2, z_m: 0.040}
+  - {id: t3, model: science_station_cyan, x_m: -0.5, y_m: -9.5, z_m: 0.040}
+beacon: {mode: none}
+success: {kind: collect, arrival_radius_m: 1.0, stop_speed_mps: 0.05, dwell_s: 1.5}
