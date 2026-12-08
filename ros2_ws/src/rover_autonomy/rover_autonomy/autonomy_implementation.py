@@ -59,7 +59,7 @@ class AutonomyImplementation(AutonomyBase):
         # 5. MOTION COMMAND GENERATION
         #    Return the command. Out-of-range values are limited and speed changes are ramped by the rover's drive controller.
         #return STOP
-    def step(self, sensors: SensorData) -> MotionCommand:
+    
         ahead = sensors.lidar.nearest(-math.radians(20), math.radians(20))      # (range in m, bearing in rad) of the closest return ahead, or None
         if ahead is not None and ahead[0] < 1.2:                                # something within 1.2 m: stop
             return STOP
