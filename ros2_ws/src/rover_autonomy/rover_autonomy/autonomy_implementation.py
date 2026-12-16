@@ -30,12 +30,15 @@ from rover_autonomy.autonomy_interface import STOP, AutonomyBase, MotionCommand,
 
 import math
 
+REPORT_PERIOD = 1.0
+
 class AutonomyImplementation(AutonomyBase):
     # Sensors that must be fresh before step() runs; otherwise the rover is stopped. Add "camera", "odometry" or "beacon" if you use them.
-    required_sensors = ('lidar',)
+    required_sensors = ('lidar','beacon',)
 
     def on_start(self) -> None:
         """Called once before the first step. Create your state here."""
+        self.next_report_time_s = 0.0
 
     def step(self, sensors: SensorData) -> MotionCommand:
         """Called at 20 Hz. Return the motion command for the next 50 ms."""
@@ -43,6 +46,7 @@ class AutonomyImplementation(AutonomyBase):
         loop_checker = 0
         radius = 20
         speed = 0.3
+        goal_direction = 0
         # 1. SENSOR PROCESSING
         #    Turn raw measurements into the quantities you need (filtered ranges, sector minima, image features, ...).
         #    For example:  scan = sensors.lidar   (a LidarScan: never None here, because lidar is a required sensor)
@@ -65,7 +69,19 @@ class AutonomyImplementation(AutonomyBase):
         #return STOP
     
         ahead = sensors.lidar.nearest(-math.radians(radius), math.radians(radius))      # (range in m, bearing in rad) of the closest return ahead, or None
-        
+
+        if sensors.time_s >= self.next_report_time_s:
+            self.next_report_time_s = sensors.time_s + REPORT_PERIOD
+            bearing_rad = sensors.beacon.bearing_rad          # a number in radians, or None
+            goal_direction = bearing_rad
+            if bearing_rad is None:
+                direction_text = 'no direction (the beacon is switched off here)'
+            else:
+                side = 'left' if bearing_rad > 0 else 'right'
+                direction_text = f'{math.degrees(bearing_rad):+.0f} degrees ({side} of the nose)'
+            # target_reached is only ever True in Level 1: it means "you are close to the target".
+            self.log(f'beacon: {direction_text} | close to the target: {sensors.target_reached}')
+
         if ahead is not None and ahead[0] < 1.2:                                # something within 1.2 m: stop
             if loop_checker == 0:
                 loop_checker += 1
@@ -75,6 +91,6 @@ class AutonomyImplementation(AutonomyBase):
                 if ahead is not None and ahead[0] < 1.2:
                     return MotionCommand(linear_mps=speed, angular_radps=0.0)                 # otherwise drive forward at 0.3 m/s
         # if nothing is in the way drive forward
-        return MotionCommand(linear_mps=speed, angular_radps=0)
+        return MotionCommand(linear_mps=speed, angular_radps=goal_direction)
         
     
