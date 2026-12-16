@@ -28,6 +28,7 @@ planning, optimisation, learning-based methods. Only ``step`` and the class name
 
 from rover_autonomy.autonomy_interface import STOP, AutonomyBase, MotionCommand, SensorData
 
+import math
 
 class AutonomyImplementation(AutonomyBase):
     # Sensors that must be fresh before step() runs; otherwise the rover is stopped. Add "camera", "odometry" or "beacon" if you use them.
@@ -39,6 +40,9 @@ class AutonomyImplementation(AutonomyBase):
     def step(self, sensors: SensorData) -> MotionCommand:
         """Called at 20 Hz. Return the motion command for the next 50 ms."""
 
+        loop_checker = 0
+        radius = 20
+        speed = 0.3
         # 1. SENSOR PROCESSING
         #    Turn raw measurements into the quantities you need (filtered ranges, sector minima, image features, ...).
         #    For example:  scan = sensors.lidar   (a LidarScan: never None here, because lidar is a required sensor)
@@ -60,7 +64,17 @@ class AutonomyImplementation(AutonomyBase):
         #    Return the command. Out-of-range values are limited and speed changes are ramped by the rover's drive controller.
         #return STOP
     
-        ahead = sensors.lidar.nearest(-math.radians(20), math.radians(20))      # (range in m, bearing in rad) of the closest return ahead, or None
+        ahead = sensors.lidar.nearest(-math.radians(radius), math.radians(radius))      # (range in m, bearing in rad) of the closest return ahead, or None
+        
         if ahead is not None and ahead[0] < 1.2:                                # something within 1.2 m: stop
-            return STOP
-        return MotionCommand(linear_mps=0.3, angular_radps=0.0)                 # otherwise drive forward at 0.3 m/s
+            if loop_checker == 0:
+                loop_checker += 1
+                return MotionCommand(linear_mps=0, angular_radps=20)
+            elif loop_checker == 1:
+                ahead = sensors.lidar.nearest(-math.radians(20), math.radians(20))
+                if ahead is not None and ahead[0] < 1.2:
+                    return MotionCommand(linear_mps=speed, angular_radps=0.0)                 # otherwise drive forward at 0.3 m/s
+        # if nothing is in the way drive forward
+        return MotionCommand(linear_mps=speed, angular_radps=0)
+        
+    
