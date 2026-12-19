@@ -40,6 +40,7 @@ class AutonomyImplementation(AutonomyBase):
     marker_visible = False
     marker_pos = 'left' # either left or right
     marker_was_visible_last_time = False # check if we saw the marker the last time step was run.
+    loop_run = 0
 
     def on_start(self) -> None:
         """Called once before the first step. Create your state here."""
@@ -71,11 +72,14 @@ class AutonomyImplementation(AutonomyBase):
             else:
                 self.marker_pos = 'not_visible'
 
-
+    def arduino_map(self, x, in_min, in_max, out_min, out_max):
+        self.log((x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min)
+        return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min
 
     def step(self, sensors: SensorData) -> MotionCommand:
         """Called at 20 Hz. Return the motion command for the next 50 ms."""
 
+        self.loop_run + 1
         loop_checker = 0
         radius = 20
         speed = 0.3
@@ -108,7 +112,7 @@ class AutonomyImplementation(AutonomyBase):
             # beacon direction
             self.next_report_time_s = sensors.time_s + REPORT_PERIOD
             bearing_rad = sensors.beacon.bearing_rad          # a number in radians, or None
-            goal_direction = bearing_rad
+            goal_direction = self.arduino_map(bearing_rad, -360, 360, -1.2, 1.2)
             target_reached = sensors.target_reached
             if bearing_rad is None:
                 direction_text = 'no direction (the beacon is switched off here)'
@@ -120,6 +124,10 @@ class AutonomyImplementation(AutonomyBase):
 
             # ArUco near?
             self.report(sensors.camera)
+
+            # first run?
+            if self.loop_run == 1:
+                return MotionCommand(linear_mps=0, angular_radps=goal_direction)
 
         if ahead is not None and ahead[0] <= 1.2 and target_reached == False:
             if loop_checker == 0:
@@ -140,5 +148,9 @@ class AutonomyImplementation(AutonomyBase):
                 return MotionCommand(linear_mps=speed, angular_radps=20)
             elif self.marker_pos == 'center':
                 return MotionCommand(linear_mps=speed, angular_radps=0)
-            
+        elif target_reached and self.marker_visible == False:
+            # turn around when near but not visible
+            return MotionCommand(linear_mps=0, angular_radps=10)
+        # if nothing is in the way drive forward
+        return MotionCommand(linear_mps=speed, angular_radps=goal_direction)
     
