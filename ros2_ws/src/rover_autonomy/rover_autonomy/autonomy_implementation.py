@@ -26,19 +26,48 @@ You are free to structure your code as you like: helper functions, classes, extr
 planning, optimisation, learning-based methods. Only ``step`` and the class name are required by the runtime.
 """
 
-from rover_autonomy.autonomy_interface import STOP, AutonomyBase, MotionCommand, SensorData
-
+from rover_autonomy.autonomy_interface import STOP, AutonomyBase, MotionCommand, SensorData, CameraImage
+import cv2
+import numpy as np
 import math
 
 REPORT_PERIOD = 1.0
+MARKER_DICTIONARY = cv2.aruco.Dictionary_get(cv2.aruco.DICT_4X4_50)      # OpenCV 4.6 API (the version in the container image)
 
 class AutonomyImplementation(AutonomyBase):
     # Sensors that must be fresh before step() runs; otherwise the rover is stopped. Add "camera", "odometry" or "beacon" if you use them.
-    required_sensors = ('lidar','beacon',)
+    required_sensors = ('lidar','beacon','camera',)
+    marker_visible = False
+    marker_pos = 'left' # either left or right
 
     def on_start(self) -> None:
         """Called once before the first step. Create your state here."""
         self.next_report_time_s = 0.0
+
+    def report(self, camera: CameraImage) -> None:
+        grey_image = cv2.cvtColor(camera.rgb, cv2.COLOR_RGB2GRAY)          # the detector works on a grey image
+        corners_of_markers, ids, _ = cv2.aruco.detectMarkers(grey_image, MARKER_DICTIONARY)
+        if ids is None:
+            self.log('markers: none visible')
+            self.marker_visible = False
+            return
+        for marker_id, corners in zip(ids.ravel(), corners_of_markers):
+            corner_pixels = corners.reshape(4, 2)                           # four (column, row) points, clockwise
+            side_lengths_px = np.linalg.norm(corner_pixels - np.roll(corner_pixels, 1, axis=0), axis=1)
+            centre_column_px = corner_pixels[:, 0].mean()
+            self.log(f'marker {marker_id}: about {side_lengths_px.mean():.0f} pixels wide, centre at image column '
+                     f'{centre_column_px:.0f} of {camera.width}')
+
+            # return usable data
+            left = camera.width/2
+            if centre_column_px < left:
+                self.marker_pos = 'left'
+            elif centre_column_px > left:
+                self.marker_pos = 'right'
+            else:
+                self.marker_pos = 'not_visible'
+
+
 
     def step(self, sensors: SensorData) -> MotionCommand:
         """Called at 20 Hz. Return the motion command for the next 50 ms."""
@@ -72,9 +101,11 @@ class AutonomyImplementation(AutonomyBase):
         ahead = sensors.lidar.nearest(-math.radians(radius), math.radians(radius))      # (range in m, bearing in rad) of the closest return ahead, or None
 
         if sensors.time_s >= self.next_report_time_s:
+            # beacon direction
             self.next_report_time_s = sensors.time_s + REPORT_PERIOD
             bearing_rad = sensors.beacon.bearing_rad          # a number in radians, or None
             goal_direction = bearing_rad
+            target_reached = sensors.target_reached
             if bearing_rad is None:
                 direction_text = 'no direction (the beacon is switched off here)'
             else:
@@ -82,6 +113,9 @@ class AutonomyImplementation(AutonomyBase):
                 direction_text = f'{math.degrees(bearing_rad):+.0f} degrees ({side} of the nose)'
             # target_reached is only ever True in Level 1: it means "you are close to the target".
             self.log(f'beacon: {direction_text} | close to the target: {sensors.target_reached}')
+
+            # ArUco near?
+            self.report(sensors.camera)
 
         if ahead is not None and ahead[0] <= 1.2 and target_reached == False:
             if loop_checker == 0:
@@ -94,6 +128,6 @@ class AutonomyImplementation(AutonomyBase):
                     return MotionCommand(linear_mps=speed, angular_radps=goal_direction)
                 else:
                     loop_checker = 0
-        #elif target_reached == True:
+        #elif target_reached == True and self.marker_visible == True:
             
     
