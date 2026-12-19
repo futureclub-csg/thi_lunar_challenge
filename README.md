@@ -8,7 +8,7 @@ and five training missions. You write the algorithm in **one Python file**.
 
 ## Quick start
 
-You need **Docker**, **Git** and Linux or **WSL2** (Windows 11: the windows need WSLg). ROS 2, Gazebo and RViz are inside the image
+You need **Docker**, **Git** and **Linux** or **WSL2** (Windows 11: the windows need WSLg). ROS 2, Gazebo and RViz are inside the image
 (about 7 GB on disk; the first start downloads it and builds the workspace, a few minutes, once). A GPU is optional.
 
 ```bash
