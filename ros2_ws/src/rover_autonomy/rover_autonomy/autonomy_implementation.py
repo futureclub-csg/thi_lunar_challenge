@@ -47,6 +47,7 @@ class AutonomyImplementation(AutonomyBase):
         radius = 20
         speed = 0.3
         goal_direction = 0
+        target_reached = False
         # 1. SENSOR PROCESSING
         #    Turn raw measurements into the quantities you need (filtered ranges, sector minima, image features, ...).
         #    For example:  scan = sensors.lidar   (a LidarScan: never None here, because lidar is a required sensor)
@@ -82,15 +83,17 @@ class AutonomyImplementation(AutonomyBase):
             # target_reached is only ever True in Level 1: it means "you are close to the target".
             self.log(f'beacon: {direction_text} | close to the target: {sensors.target_reached}')
 
-        if ahead is not None and ahead[0] < 1.2:                                # something within 1.2 m: stop
+        if ahead is not None and ahead[0] <= 1.2 and target_reached == False:
             if loop_checker == 0:
                 loop_checker += 1
                 return MotionCommand(linear_mps=0, angular_radps=20)
             elif loop_checker == 1:
                 ahead = sensors.lidar.nearest(-math.radians(20), math.radians(20))
                 if ahead is not None and ahead[0] < 1.2:
-                    return MotionCommand(linear_mps=speed, angular_radps=0.0)                 # otherwise drive forward at 0.3 m/s
-        # if nothing is in the way drive forward
-        return MotionCommand(linear_mps=speed, angular_radps=goal_direction)
-        
+                    # if nothing is in the way drive forward
+                    return MotionCommand(linear_mps=speed, angular_radps=goal_direction)
+                else:
+                    loop_checker = 0
+        #elif target_reached == True:
+            
     
