@@ -39,6 +39,7 @@ class AutonomyImplementation(AutonomyBase):
     required_sensors = ('lidar','beacon','camera',)
     marker_visible = False
     marker_pos = 'left' # either left or right
+    marker_was_visible_last_time = False # check if we saw the marker the last time step was run.
 
     def on_start(self) -> None:
         """Called once before the first step. Create your state here."""
@@ -59,11 +60,14 @@ class AutonomyImplementation(AutonomyBase):
                      f'{centre_column_px:.0f} of {camera.width}')
 
             # return usable data
-            left = camera.width/2
+            left = camera.width/2 - 50
+            right = camera.width/2 -50
             if centre_column_px < left:
                 self.marker_pos = 'left'
-            elif centre_column_px > left:
+            elif centre_column_px < right:
                 self.marker_pos = 'right'
+            elif centre_column_px > right and centre_column_px > left:
+                self.marker_pos = 'center'
             else:
                 self.marker_pos = 'not_visible'
 
@@ -128,6 +132,13 @@ class AutonomyImplementation(AutonomyBase):
                     return MotionCommand(linear_mps=speed, angular_radps=goal_direction)
                 else:
                     loop_checker = 0
-        #elif target_reached == True and self.marker_visible == True:
+        elif target_reached == True and self.marker_visible == True:
+            self.marker_was_visible_last_time = True
+            if self.marker_pos == 'left':
+                return MotionCommand(linear_mps=speed, angular_radps=-20)
+            elif self.marker_pos == 'right':
+                return MotionCommand(linear_mps=speed, angular_radps=20)
+            elif self.marker_pos == 'center':
+                return MotionCommand(linear_mps=speed, angular_radps=0)
             
     
