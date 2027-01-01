@@ -31,7 +31,6 @@ import cv2
 import numpy as np
 import math
 
-REPORT_PERIOD = 1.0
 MARKER_DICTIONARY = cv2.aruco.Dictionary_get(cv2.aruco.DICT_4X4_50)      # OpenCV 4.6 API (the version in the container image)
 
 class AutonomyImplementation(AutonomyBase):
@@ -41,50 +40,34 @@ class AutonomyImplementation(AutonomyBase):
     marker_pos = 'left' # either left or right
     marker_was_visible_last_time = False # check if we saw the marker the last time step was run.
     loop_run = 0
+    max_rad_rate = 1.2
 
-    def on_start(self) -> None:
-        """Called once before the first step. Create your state here."""
-        self.next_report_time_s = 0.0
 
-    def report(self, camera: CameraImage) -> None:
-        grey_image = cv2.cvtColor(camera.rgb, cv2.COLOR_RGB2GRAY)          # the detector works on a grey image
-        corners_of_markers, ids, _ = cv2.aruco.detectMarkers(grey_image, MARKER_DICTIONARY)
-        if ids is None:
-            self.log('markers: none visible')
-            self.marker_visible = False
-            return
-        for marker_id, corners in zip(ids.ravel(), corners_of_markers):
-            corner_pixels = corners.reshape(4, 2)                           # four (column, row) points, clockwise
-            side_lengths_px = np.linalg.norm(corner_pixels - np.roll(corner_pixels, 1, axis=0), axis=1)
-            centre_column_px = corner_pixels[:, 0].mean()
-            self.log(f'marker {marker_id}: about {side_lengths_px.mean():.0f} pixels wide, centre at image column '
-                     f'{centre_column_px:.0f} of {camera.width}')
-
-            # return usable data
-            left = camera.width/2 - 50
-            right = camera.width/2 -50
-            if centre_column_px < left:
-                self.marker_pos = 'left'
-            elif centre_column_px < right:
-                self.marker_pos = 'right'
-            elif centre_column_px > right and centre_column_px > left:
-                self.marker_pos = 'center'
-            else:
-                self.marker_pos = 'not_visible'
+    def beacon_report(self, sensors: SensorData):
+        bearing_rad = sensors.beacon.bearing_rad if sensors.beacon is not None else None
+        if bearing_rad is None:
+            direction_text = 'no direction (the beacon is switched off here)'
+        else:
+            side = 'left' if bearing_rad > 0 else 'right'
+            direction_text = f'{math.degrees(bearing_rad):+.0f} degrees ({side} of the nose)'
+        # target_reached is only ever True in Level 1: it means "you are close to the target".
+        self.log(f'beacon: {direction_text} | close to the target: {sensors.target_reached}')
+        return bearing_rad
+        
 
     def arduino_map(self, x, in_min, in_max, out_min, out_max):
         self.log((x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min)
         return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min
 
+
+    
+    def on_start(self) -> None:
+        """Called once before the first step. Create your state here."""
+        self.loop_run = 0
+            
     def step(self, sensors: SensorData) -> MotionCommand:
         """Called at 20 Hz. Return the motion command for the next 50 ms."""
 
-        self.loop_run + 1
-        loop_checker = 0
-        radius = 20
-        speed = 0.3
-        goal_direction = 0
-        target_reached = False
         # 1. SENSOR PROCESSING
         #    Turn raw measurements into the quantities you need (filtered ranges, sector minima, image features, ...).
         #    For example:  scan = sensors.lidar   (a LidarScan: never None here, because lidar is a required sensor)
@@ -106,51 +89,11 @@ class AutonomyImplementation(AutonomyBase):
         #    Return the command. Out-of-range values are limited and speed changes are ramped by the rover's drive controller.
         #return STOP
     
-        ahead = sensors.lidar.nearest(-math.radians(radius), math.radians(radius))      # (range in m, bearing in rad) of the closest return ahead, or None
 
-        if sensors.time_s >= self.next_report_time_s:
-            # beacon direction
-            self.next_report_time_s = sensors.time_s + REPORT_PERIOD
-            bearing_rad = sensors.beacon.bearing_rad          # a number in radians, or None
-            goal_direction = self.arduino_map(bearing_rad, -360, 360, -1.2, 1.2)
-            target_reached = sensors.target_reached
-            if bearing_rad is None:
-                direction_text = 'no direction (the beacon is switched off here)'
-            else:
-                side = 'left' if bearing_rad > 0 else 'right'
-                direction_text = f'{math.degrees(bearing_rad):+.0f} degrees ({side} of the nose)'
-            # target_reached is only ever True in Level 1: it means "you are close to the target".
-            self.log(f'beacon: {direction_text} | close to the target: {sensors.target_reached}')
+        bearing_rad = self.beacon_report(sensors)
+        if bearing_rad is None or abs(bearing_rad) <= math.radians(5.0):
+            return STOP
 
-            # ArUco near?
-            self.report(sensors.camera)
-
-            # first run?
-            if self.loop_run == 1:
-                return MotionCommand(linear_mps=0, angular_radps=goal_direction)
-
-        if ahead is not None and ahead[0] <= 1.2 and target_reached == False:
-            if loop_checker == 0:
-                loop_checker += 1
-                return MotionCommand(linear_mps=0, angular_radps=20)
-            elif loop_checker == 1:
-                ahead = sensors.lidar.nearest(-math.radians(20), math.radians(20))
-                if ahead is not None and ahead[0] < 1.2:
-                    # if nothing is in the way drive forward
-                    return MotionCommand(linear_mps=speed, angular_radps=goal_direction)
-                else:
-                    loop_checker = 0
-        elif target_reached == True and self.marker_visible == True:
-            self.marker_was_visible_last_time = True
-            if self.marker_pos == 'left':
-                return MotionCommand(linear_mps=speed, angular_radps=-20)
-            elif self.marker_pos == 'right':
-                return MotionCommand(linear_mps=speed, angular_radps=20)
-            elif self.marker_pos == 'center':
-                return MotionCommand(linear_mps=speed, angular_radps=0)
-        elif target_reached and self.marker_visible == False:
-            # turn around when near but not visible
-            return MotionCommand(linear_mps=0, angular_radps=10)
-        # if nothing is in the way drive forward
-        return MotionCommand(linear_mps=speed, angular_radps=goal_direction)
-    
+        # Turn in place toward the beacon. This rate is above the rover's turn-in-place dead zone.
+        angular_radps = math.copysign(0.8, bearing_rad)
+        return MotionCommand(linear_mps=0.0, angular_radps=angular_radps)
