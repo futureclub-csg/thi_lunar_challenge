@@ -32,16 +32,16 @@ import numpy as np
 import math
 
 MARKER_DICTIONARY = cv2.aruco.Dictionary_get(cv2.aruco.DICT_4X4_50)      # OpenCV 4.6 API (the version in the container image)
+DEBUG = True
+DEBUG_LEVEL = 2 # 1 logs basic debug stuff; 2 is more intense and 3 logs everything
+DEFAULT_SPEED = 0.6
+FRONT_HALF_ANGLE_RAD = math.radians(15.0)       # "straight ahead" = within 15 degrees to the left or right of the nose
+
 
 class AutonomyImplementation(AutonomyBase):
     # Sensors that must be fresh before step() runs; otherwise the rover is stopped. Add "camera", "odometry" or "beacon" if you use them.
     required_sensors = ('lidar','beacon','camera',)
-    marker_visible = False
-    marker_pos = 'left' # either left or right
-    marker_was_visible_last_time = False # check if we saw the marker the last time step was run.
     loop_run = 0
-    max_rad_rate = 1.2
-
 
     def beacon_report(self, sensors: SensorData):
         bearing_rad = sensors.beacon.bearing_rad if sensors.beacon is not None else None
@@ -51,16 +51,29 @@ class AutonomyImplementation(AutonomyBase):
             side = 'left' if bearing_rad > 0 else 'right'
             direction_text = f'{math.degrees(bearing_rad):+.0f} degrees ({side} of the nose)'
         # target_reached is only ever True in Level 1: it means "you are close to the target".
-        self.log(f'beacon: {direction_text} | close to the target: {sensors.target_reached}')
-        return bearing_rad
-        
 
-    def arduino_map(self, x, in_min, in_max, out_min, out_max):
-        self.log((x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min)
-        return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min
+        # if debug: log into cmd
+        if DEBUG == True and DEBUG_LEVEL >= 2:
+            self.log(f'beacon: {direction_text} | close to the target: {sensors.target_reached}')
+        return [bearing_rad, sensors.target_reached]
 
+    def camera_report(self, camera: CameraImage):
+        grey_image = cv2.cvtColor(camera.rgb, cv2.COLOR_RGB2GRAY)          # the detector works on a grey image
+        corners_of_markers, ids, _ = cv2.aruco.detectMarkers(grey_image, MARKER_DICTIONARY)
+        if ids is None:
+            self.log('markers: none visible')
+            return
+        for marker_id, corners in zip(ids.ravel(), corners_of_markers):
+            corner_pixels = corners.reshape(4, 2)                           # four (column, row) points, clockwise
+            side_lengths_px = np.linalg.norm(corner_pixels - np.roll(corner_pixels, 1, axis=0), axis=1)
+            centre_column_px = corner_pixels[:, 0].mean()
 
-    
+            if DEBUG == True and DEBUG_LEVEL >= 2:
+                self.log(f'marker {marker_id}: about {side_lengths_px.mean():.0f} pixels wide, centre at image column '
+                        f'{centre_column_px:.0f} of {camera.width}')
+
+        return [marker_id, centre_column_px, camera.width]
+
     def on_start(self) -> None:
         """Called once before the first step. Create your state here."""
         self.loop_run = 0
@@ -88,12 +101,65 @@ class AutonomyImplementation(AutonomyBase):
         # 5. MOTION COMMAND GENERATION
         #    Return the command. Out-of-range values are limited and speed changes are ramped by the rover's drive controller.
         #return STOP
-    
 
+        """
+        TURN TO BEACON STUFF
+        """
         bearing_rad = self.beacon_report(sensors)
-        if bearing_rad is None or abs(bearing_rad) <= math.radians(5.0):
-            return STOP
+        beacon_ahead = False
+        if DEBUG == True and DEBUG_LEVEL == 3:
+            self.log(bearing_rad)
+    
+        if abs(math.degrees(bearing_rad[0])) > 5:
+            if bearing_rad[0] is None or abs(bearing_rad[0]) <= math.radians(5.0):
+                return STOP
 
-        # Turn in place toward the beacon. This rate is above the rover's turn-in-place dead zone.
-        angular_radps = math.copysign(0.8, bearing_rad)
-        return MotionCommand(linear_mps=0.0, angular_radps=angular_radps)
+            # Turn in place toward the beacon. This rate is above the rover's turn-in-place dead zone.
+            beacon_ahead = False
+            angular_radps = math.copysign(0.8, bearing_rad[0])
+            return MotionCommand(linear_mps=0.0, angular_radps=angular_radps)
+        
+        elif DEBUG == True:
+            self.log("turned to beacon finished")
+
+        else:
+            # if finished of course, the beacon is ahead
+            beacon_ahead = True
+
+        """
+        CAMERA STUFF
+        """
+        camera_report = self.camera_report(sensors.camera)
+        if DEBUG == True and DEBUG_LEVEL >= 2:
+            self.log(camera_report)
+
+        #  camera_report[0] != None means SOME marker got detected
+        if camera_report[0] != None and beacon_ahead == True:
+            # cngrlt! you've reached the beacon!
+            if bearing_rad[1] == False:
+                return MotionCommand(linear_mps=DEFAULT_SPEED, angular_radps=0)
+            else:
+                return STOP
+        elif beacon_ahead == True and camera_report[0] == None:
+            # there needs to be an obstacle...
+            """
+            LIDAR STUFF
+            """
+            lidar = sensors.lidar
+            angles_rad, ranges_m = lidar.valid_points()
+            if len(ranges_m) == 0 and DEBUG == True:
+                self.log('LiDAR: no valid returns: nothing within range')
+                return
+        
+            # nearest(min_angle, max_angle) returns (range in m, bearing in rad) of the closest return in that sector, or None.
+            closest = lidar.nearest(-math.pi / 2, math.pi / 2)                  # the whole field of view
+            ahead = lidar.nearest(-FRONT_HALF_ANGLE_RAD, FRONT_HALF_ANGLE_RAD)
+
+            if ahead is not None and ahead[0] < 1.2:
+                # TODO
+                self.log("TODO; drive around obstacle")
+            else:
+                return MotionCommand(linear_mps=DEFAULT_SPEED, angular_radps=0)
+
+        if DEBUG == True:
+            self.log("GNGRL  end of file")
